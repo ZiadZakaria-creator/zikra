@@ -6,6 +6,10 @@ service cloud.firestore {
       return request.auth != null
         && exists(/databases/$(db)/documents/admins/$(request.auth.uid));
     }
+    // The store owner: an admin whose admins/{uid} doc has owner: true (set by hand in the console).
+    function isOwner() {
+      return isAdmin() && get(/databases/$(db)/documents/admins/$(request.auth.uid)).data.get('owner', false) == true;
+    }
 
     // Admin accounts are created by hand in the console (admins/{uid}).
     match /admins/{uid} {
@@ -29,7 +33,8 @@ service cloud.firestore {
 
     // Admin-only data (e.g. the developer's contact card shown inside the panel).
     match /private/{id} {
-      allow read, write: if isAdmin();
+      allow read: if isAdmin();
+      allow write: if isOwner();
     }
 
     // Visitors may look up one code; only admins can list or edit codes.

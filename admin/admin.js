@@ -51,6 +51,7 @@ onAuthStateChanged(auth, async (user) => {
   if (!user) return renderLogin();
   const adm = await getDoc(doc(db, 'admins', user.uid)).catch(() => null);
   if (!adm || !adm.exists()) return renderDenied();
+  S.owner = adm.data().owner === true; // set by hand in the console on the owner's admins/{uid} doc
   await loadAll();
   renderShell();
 });
@@ -698,6 +699,7 @@ async function viewSettings() {
     await guard(() => setDoc(doc(db, 'settings', 'store'), data), 'اتحفظت الإعدادات');
     S.settings = data;
   };
+  if (!S.owner) return; // only the owner edits the developer card
   const d = S.support || {};
   v.insertAdjacentHTML('beforeend', `<form class="form" id="devf" style="margin-top:16px"><div class="box"><h3>تواصل مع المطوّر <small class="meta">(بيظهر للأدمنز بس، تحت كل صفحة في اللوحة)</small></h3>
     <div class="grid2"><div class="field"><label>الاسم</label><input name="name" value="${esc(d.name || '')}"></div>
