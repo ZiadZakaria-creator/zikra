@@ -87,6 +87,11 @@ await t('guest cannot read stats', () => assertFails(getDoc(doc(guest, 'stats/20
 await t('guest cannot delete stats', () => assertFails(deleteDoc(doc(guest, 'stats/2026-11-27'))));
 await t('admin can read stats', async () => { await assertSucceeds(getDocs(collection(admin, 'stats'))); const d = (await getDoc(doc(admin, 'stats/2026-11-27'))).data(); if (d.v !== 2 || d.s_instagram !== 1) throw new Error(JSON.stringify(d)); });
 
+await t('guest cannot read private', () => assertFails(getDoc(doc(guest, 'private/support'))));
+await t('non-admin cannot read private', () => assertFails(getDoc(doc(stranger, 'private/support'))));
+await t('guest cannot write private', () => assertFails(setDoc(doc(guest, 'private/support'), { email: 'x' })));
+await t('admin can write and read private', async () => { await assertSucceeds(setDoc(doc(admin, 'private/support'), { email: 'dev@example.com' })); await assertSucceeds(getDoc(doc(admin, 'private/support'))); });
+
 await env.cleanup();
 for (const [s, name] of results) console.log(s, name);
 const failed = results.filter(([s]) => s === 'FAIL').length;
