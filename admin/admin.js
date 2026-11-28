@@ -85,12 +85,15 @@ function renderDenied() {
 
 // ---------- Data ----------
 async function loadAll() {
-  const [st, ps, os, cs] = await Promise.all([
+  const [st, ps, os, cs, sp] = await Promise.all([
     getDoc(doc(db, 'settings', 'store')),
     getDocs(collection(db, 'products')),
     getDocs(query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(150))),
-    getDocs(collection(db, 'coupons'))
+    getDocs(collection(db, 'coupons')),
+    // Admin-only doc: the developer's contact details never live in the public code
+    getDoc(doc(db, 'private', 'support')).catch(() => null)
   ]);
+  S.support = sp && sp.exists() ? sp.data() : null;
   S.settings = st.exists() ? st.data() : null;
   S.products = ps.docs.map((d) => ({ ...d.data(), id: d.id })).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   S.orders = os.docs.map((d) => ({ ...d.data(), id: d.id }));
@@ -111,7 +114,7 @@ function renderShell() {
       <img src="../assets/brand/logo-mark-gold.webp" alt="ذِكرى">
       <div class="who"><bdi>${esc(S.user.email)}</bdi><button id="out">خروج</button></div></div>
     <nav class="a-tabs">${TABS.map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}${k === 'orders' && newCount ? ` (${newCount})` : ''}</button>`).join('')}</nav></header>
-    <main class="wrap a-main" id="view"></main>`;
+    <main class="wrap a-main" id="view"></main>${devCard()}`;
   $('#out').onclick = () => signOut(auth);
   appEl.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab; renderShell(); }));
   ({ orders: viewOrders, products: viewProducts, coupons: viewCoupons, visits: viewVisits, settings: viewSettings })[S.tab]();
@@ -643,6 +646,18 @@ function viewCoupons() {
 }
 
 // ---------- Settings & shipping ----------
+function devCard() {
+  const d = S.support; if (!d || !(d.email || d.phone)) return '';
+  const ph = String(d.phone || '').replace(/\D/g, '');
+  return `<footer class="wrap a-dev"><div class="a-dev-in">
+    ${d.quote ? `<blockquote>${esc(d.quote).replace(/\n/g, '<br>')}</blockquote>` : ''}
+    ${d.name ? `<div class="by">${esc(d.name)} · مطوّر المتجر</div>` : ''}
+    <div class="ways"><b>تواصل مع المطوّر</b>
+      ${d.email ? `<a href="mailto:${esc(d.email)}" dir="ltr">✉️ ${esc(d.email)}</a>` : ''}
+      ${ph ? `<a href="https://wa.me/2${ph}" target="_blank" rel="noopener" dir="ltr">💬 ${esc(d.phone)}</a><a href="tel:${ph}" dir="ltr">📞 اتصال</a>` : ''}</div>
+    <small>لو حاجة وقفت أو مش واضحة: ابعت سكرين، ومعاه رقم الأوردر لو فيه.</small></div></footer>`;
+}
+
 async function viewSettings() {
   const v = $('#view');
   let s = S.settings;
@@ -682,5 +697,20 @@ async function viewSettings() {
     });
     await guard(() => setDoc(doc(db, 'settings', 'store'), data), 'اتحفظت الإعدادات');
     S.settings = data;
+  };
+  const d = S.support || {};
+  v.insertAdjacentHTML('beforeend', `<form class="form" id="devf" style="margin-top:16px"><div class="box"><h3>تواصل مع المطوّر <small class="meta">(بيظهر للأدمنز بس، تحت كل صفحة في اللوحة)</small></h3>
+    <div class="grid2"><div class="field"><label>الاسم</label><input name="name" value="${esc(d.name || '')}"></div>
+      <div class="field"><label>الإيميل</label><input name="email" type="email" dir="ltr" value="${esc(d.email || '')}"></div>
+      <div class="field"><label>الموبايل / واتساب</label><input name="phone" dir="ltr" value="${esc(d.phone || '')}" placeholder="01xxxxxxxxx"></div></div>
+    <div class="field"><label>كلمة للفريق</label><textarea name="quote" rows="3">${esc(d.quote || '')}</textarea></div>
+    <button class="btn btn-dark btn-sm">احفظ بيانات التواصل</button></div></form>`);
+  $('#devf').onsubmit = async (e) => {
+    e.preventDefault(); const fd = new FormData(e.target);
+    const phone = String(fd.get('phone')).replace(/\D/g, '');
+    if (phone && !/^01[0125]\d{8}$/.test(phone)) return alert('الموبايل لازم يبقى رقم مصري 11 رقم');
+    const sup = { name: String(fd.get('name')).trim(), email: String(fd.get('email')).trim(), phone, quote: String(fd.get('quote')).trim() };
+    await guard(() => setDoc(doc(db, 'private', 'support'), sup), 'اتحفظت بيانات التواصل');
+    S.support = sup; renderShell();
   };
 }

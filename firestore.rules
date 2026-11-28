@@ -27,6 +27,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Admin-only data (e.g. the developer's contact card shown inside the panel).
+    match /private/{id} {
+      allow read, write: if isAdmin();
+    }
+
     // Visitors may look up one code; only admins can list or edit codes.
     match /coupons/{code} {
       allow get: if true;

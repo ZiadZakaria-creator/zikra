@@ -128,3 +128,12 @@ table.a-table{width:100%;border-collapse:collapse;font-size:13px}
 .inv-policy{color:var(--muted);font-size:9.5px;margin-top:2mm}
 .inv-contact{font-size:10px;margin-top:1mm}
 textarea.a-search{max-width:none}
+.a-dev{padding-bottom:40px}
+.a-dev-in{border:1px solid var(--gold);border-radius:16px;background:var(--ink);color:var(--cream);padding:20px;text-align:center;display:grid;gap:10px}
+.a-dev blockquote{margin:0;font-family:var(--head);font-size:18px;line-height:1.7;color:var(--cream)}
+.a-dev blockquote::before{content:"”";display:block;color:var(--gold);font-size:40px;line-height:.6}
+.a-dev .by{font-size:13px;color:var(--soft)}
+.a-dev .ways{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;font-size:14px}
+.a-dev .ways b{width:100%;color:var(--gold);font-weight:600}
+.a-dev .ways a{border:1px solid rgba(198,161,91,.5);border-radius:999px;padding:6px 14px;color:var(--cream)}
+.a-dev small{color:var(--soft);font-size:12px}
