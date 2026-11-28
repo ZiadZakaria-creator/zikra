@@ -20,9 +20,9 @@ await env.withSecurityRulesDisabled(async (ctx) => {
 });
 
 const guest = env.unauthenticatedContext().firestore();
-const admin = env.authenticatedContext('admin1').firestore();
+const admin = env.authenticatedContext('admin1', { email: 'a@zikra.test' }).firestore();
 const stranger = env.authenticatedContext('someone').firestore();
-const owner = env.authenticatedContext('owner1').firestore();
+const owner = env.authenticatedContext('owner1', { email: 'o@zikra.test' }).firestore();
 
 let n = 0;
 const order = (over = {}) => {
@@ -95,6 +95,18 @@ await t('guest cannot write private', () => assertFails(setDoc(doc(guest, 'priva
 await t('owner can write private', () => assertSucceeds(setDoc(doc(owner, 'private/support'), { email: 'dev@example.com' })));
 await t('other admins can read private', () => assertSucceeds(getDoc(doc(admin, 'private/support'))));
 await t('other admins cannot write private', () => assertFails(setDoc(doc(admin, 'private/support'), { email: 'x' })));
+
+// Activity log
+const entry = (o = {}) => ({ uid: 'admin1', email: 'a@zikra.test', action: 'فتح اللوحة', at: serverTimestamp(), device: 'Android · Chrome', ...o });
+await t('admin can log own action', () => assertSucceeds(setDoc(doc(admin, 'adminLog/l1'), entry())));
+await t('reject logging as another admin', () => assertFails(setDoc(doc(admin, 'adminLog/l2'), entry({ uid: 'owner1', email: 'o@zikra.test' }))));
+await t('reject fake email in log', () => assertFails(setDoc(doc(admin, 'adminLog/l3'), entry({ email: 'o@zikra.test' }))));
+await t('reject back-dated log', () => assertFails(setDoc(doc(admin, 'adminLog/l4'), entry({ at: Timestamp.fromDate(new Date(2020, 0, 1)) }))));
+await t('guest cannot log', () => assertFails(setDoc(doc(guest, 'adminLog/l5'), entry())));
+await t('admin cannot read log', () => assertFails(getDoc(doc(admin, 'adminLog/l1'))));
+await t('owner can read log', () => assertSucceeds(getDocs(collection(owner, 'adminLog'))));
+await t('nobody can edit log', () => assertFails(updateDoc(doc(owner, 'adminLog/l1'), { action: 'x' })));
+await t('nobody can delete log', () => assertFails(deleteDoc(doc(owner, 'adminLog/l1'))));
 
 await env.cleanup();
 for (const [s, name] of results) console.log(s, name);

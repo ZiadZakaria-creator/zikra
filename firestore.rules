@@ -32,6 +32,19 @@ service cloud.firestore {
     }
 
     // Admin-only data (e.g. the developer's contact card shown inside the panel).
+    // Admin activity log: each admin appends entries about themselves; only the owner reads; nobody edits or deletes.
+    match /adminLog/{id} {
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'action', 'at', 'device'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.at == request.time
+        && request.resource.data.action is string && request.resource.data.action.size() <= 200
+        && request.resource.data.device is string && request.resource.data.device.size() <= 120;
+      allow read: if isOwner();
+      allow update, delete: if false;
+    }
+
     match /private/{id} {
       allow read: if isAdmin();
       allow write: if isOwner();

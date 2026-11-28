@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/fireba
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail, connectAuthEmulator } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {
   getFirestore, connectFirestoreEmulator, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
-  query, orderBy, limit, where, documentId, runTransaction, Timestamp, arrayUnion, writeBatch
+  query, orderBy, limit, where, documentId, runTransaction, addDoc, serverTimestamp, Timestamp, arrayUnion, writeBatch
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 
 const app = initializeApp(window.FIREBASE_CONFIG);
@@ -39,8 +39,20 @@ function toast(msg) {
   let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
   t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600);
 }
-async function guard(fn, okMsg) {
-  try { const r = await fn(); if (okMsg) toast(okMsg); return r; } catch (e) { console.error(e); toast('حصلت مشكلة: ' + (e.code || e.message)); throw e; }
+async function guard(fn, okMsg, log) {
+  try { const r = await fn(); if (okMsg) toast(okMsg); if (log) audit(log); return r; } catch (e) { console.error(e); toast('حصلت مشكلة: ' + (e.code || e.message)); throw e; }
+}
+// ---------- Activity log (owner can read; nobody can edit or delete) ----------
+function deviceLabel() {
+  const ua = navigator.userAgent;
+  const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'جهاز تاني';
+  const br = /Edg\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /FxiOS|Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'متصفح تاني';
+  return `${os} · ${br}`;
+}
+function audit(action) {
+  if (!S.user) return;
+  addDoc(collection(db, 'adminLog'), { uid: S.user.uid, email: S.user.email || '', action: String(action).slice(0, 190), at: serverTimestamp(), device: deviceLabel() })
+    .catch((e) => console.warn('log failed', e.code || e));
 }
 
 const S = { user: null, tab: 'orders', settings: null, products: [], orders: [], coupons: [], thumbs: {}, filter: 'all', q: '' };
@@ -52,6 +64,9 @@ onAuthStateChanged(auth, async (user) => {
   const adm = await getDoc(doc(db, 'admins', user.uid)).catch(() => null);
   if (!adm || !adm.exists()) return renderDenied();
   S.owner = adm.data().owner === true; // set by hand in the console on the owner's admins/{uid} doc
+  // one 'opened the panel' entry per browser tab session
+  const k = 'zikra_logged_' + user.uid;
+  try { if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); audit('فتح اللوحة'); } } catch (e) { audit('فتح اللوحة'); }
   await loadAll();
   renderShell();
 });
@@ -108,17 +123,17 @@ async function loadThumbs(ids) {
 }
 
 // ---------- Shell ----------
-const TABS = [['orders', 'الطلبات'], ['products', 'المنتجات'], ['coupons', 'أكواد الخصم'], ['visits', 'الزيارات'], ['settings', 'الشحن والإعدادات']];
+const TABS = [['orders', 'الطلبات'], ['products', 'المنتجات'], ['coupons', 'أكواد الخصم'], ['visits', 'الزيارات'], ['settings', 'الشحن والإعدادات'], ['log', 'السجل']];
 function renderShell() {
   const newCount = S.orders.filter((o) => o.status === 'new').length;
   appEl.innerHTML = `<header class="a-top"><div class="wrap bar">
       <img src="../assets/brand/logo-mark-gold.webp" alt="ذِكرى">
       <div class="who"><bdi>${esc(S.user.email)}</bdi><button id="out">خروج</button></div></div>
-    <nav class="a-tabs">${TABS.map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}${k === 'orders' && newCount ? ` (${newCount})` : ''}</button>`).join('')}</nav></header>
+    <nav class="a-tabs">${TABS.filter(([k]) => k !== 'log' || S.owner).map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}${k === 'orders' && newCount ? ` (${newCount})` : ''}</button>`).join('')}</nav></header>
     <main class="wrap a-main" id="view"></main>${devCard()}`;
   $('#out').onclick = () => signOut(auth);
   appEl.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab; renderShell(); }));
-  ({ orders: viewOrders, products: viewProducts, coupons: viewCoupons, visits: viewVisits, settings: viewSettings })[S.tab]();
+  ({ orders: viewOrders, products: viewProducts, coupons: viewCoupons, visits: viewVisits, settings: viewSettings, log: viewLog })[S.tab]();
 }
 const PUBLISH_URL = 'https://github.com/ZiadZakaria-creator/zikra/actions/workflows/deploy.yml';
 const publishNote = `<div class="a-note">تعديلات المنتجات والأسعار والشحن بتظهر على الموقع في النشر الجاي: أوتوماتيك كل ساعة، أو فوراً من <a href="${PUBLISH_URL}" target="_blank" rel="noopener"><b>انشر دلوقتي</b></a> (Run workflow). الطلبات بتوصل هنا على طول.</div>`;
@@ -163,7 +178,7 @@ async function deleteOrder(id) {
   const o = S.orders.find((x) => x.id === id); if (!o) return;
   if (o.status !== 'cancelled') return alert('علشان المخزون يرجع ومايتمسحش طلب شغال بالغلط:\nافتح الطلب ودوس "اتلغى" الأول، وبعدين امسحه.');
   if (!confirm(`تمسح الطلب ${o.id} (${o.customer?.name || ''}) نهائياً؟ مش هتقدر ترجّعه.`)) return;
-  await guard(() => deleteDoc(doc(db, 'orders', id)), 'اتمسح الطلب');
+  await guard(() => deleteDoc(doc(db, 'orders', id)), 'اتمسح الطلب', `مسح الطلب ${id}`);
   S.orders = S.orders.filter((x) => x.id !== id);
   document.querySelector('.modal')?.remove();
   renderShell();
@@ -219,10 +234,10 @@ function openOrder(id) {
   m.querySelectorAll('[data-st]').forEach((b) => (b.onclick = async () => {
     const to = b.dataset.st; if (to === o.status) return;
     if (to === 'cancelled' && !confirm('تلغي الطلب؟ لو المخزون كان اتخصم هيرجع.')) return;
-    await guard(() => changeStatus(o, to), 'اتحدّثت الحالة'); m.remove(); openOrder(o.id);
+    await guard(() => changeStatus(o, to), 'اتحدّثت الحالة', `${o.id}: ${STATUS_L[o.status] || o.status} ← ${STATUS_L[to] || to}`); m.remove(); openOrder(o.id);
   }));
-  $('#savenote', m).onclick = () => guard(async () => { await updateDoc(doc(db, 'orders', o.id), { adminNote: $('#anote', m).value.trim() }); o.adminNote = $('#anote', m).value.trim(); }, 'اتحفظت');
-  $('#print', m).onclick = () => printInvoice(o);
+  $('#savenote', m).onclick = () => guard(async () => { await updateDoc(doc(db, 'orders', o.id), { adminNote: $('#anote', m).value.trim() }); o.adminNote = $('#anote', m).value.trim(); }, 'اتحفظت', `ملاحظة على ${o.id}`);
+  $('#print', m).onclick = () => { audit(`طباعة فاتورة ${o.id}`); printInvoice(o); };
   const delo = $('#delo', m); if (delo) delo.onclick = () => deleteOrder(o.id);
 }
 
@@ -318,7 +333,7 @@ function viewProducts() {
   $('#newp').onclick = () => openProduct(null);
   v.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => openProduct(b.dataset.p)));
   const seed = $('#seed'); if (seed) seed.onclick = seedFromSite;
-  $('#xexp').onclick = () => guard(exportExcel);
+  $('#xexp').onclick = () => guard(exportExcel, '', 'نزّل شيت Excel');
   $('#ximp').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) guard(() => importExcel(f)); };
 }
 
@@ -414,7 +429,7 @@ function showImportPreview(plan, errors, total) {
         await batch.commit();
       }
       const ps = await getDocs(collection(db, 'products')); S.products = ps.docs.map((d) => ({ ...d.data(), id: d.id }));
-    }, `اتحفظ ${plan.length} منتج`);
+    }, `اتحفظ ${plan.length} منتج`, `استيراد Excel: ${plan.length} منتج`);
     m.remove(); viewProducts();
   };
 }
@@ -501,7 +516,7 @@ function openProduct(id) {
         (p.images || []).filter((r) => r.startsWith('fs:')).forEach((r) => batch.delete(doc(db, 'productImages', r.slice(3))));
         await batch.commit();
         S.products = S.products.filter((x) => x.id !== id);
-      }, 'اتمسح'); m.remove(); viewProducts();
+      }, 'اتمسح', `مسح المنتج ${p.name}`); m.remove(); viewProducts();
     };
     $('#pf', m).onsubmit = async (e) => {
       e.preventDefault(); readForm();
@@ -526,7 +541,7 @@ function openProduct(id) {
         pending.forEach((im) => { S.thumbs[im.id] = im.thumb; });
         const i = S.products.findIndex((x) => x.id === pid); const saved = { ...data, id: pid };
         if (i >= 0) S.products[i] = saved; else S.products.unshift(saved);
-      }, 'اتحفظ المنتج').catch(() => { $('#savep', m).disabled = false; throw new Error('save failed'); });
+      }, 'اتحفظ المنتج', `حفظ المنتج ${p.name}`).catch(() => { $('#savep', m).disabled = false; throw new Error('save failed'); });
       m.remove(); viewProducts();
     };
   };
@@ -556,7 +571,7 @@ async function seedFromSite() {
     if (!S.settings) batch.set(doc(db, 'settings', 'store'), settingsDoc(cat.settings));
     await batch.commit();
     await loadAll();
-  }, 'اتستوردت العطور');
+  }, 'اتستوردت العطور', 'استيراد العطور من الموقع');
   renderShell();
 }
 function settingsDoc(s) {
@@ -571,6 +586,36 @@ function couponState(c) {
   if (c.expiresAt?.toDate && c.expiresAt.toDate() < new Date()) return ['منتهي (اتقفل لوحده)', 'st-cancelled'];
   return ['شغال', 'st-delivered'];
 }
+// ---------- Activity log (owner only) ----------
+async function viewLog() {
+  const v = $('#view');
+  if (!S.owner) { v.innerHTML = '<p class="empty">السجل بيظهر لصاحب المتجر بس.</p>'; return; }
+  v.innerHTML = '<div class="a-bar"><h1>السجل</h1></div><p class="empty">بيحمّل...</p>';
+  let rows = [];
+  try {
+    const snap = await getDocs(query(collection(db, 'adminLog'), orderBy('at', 'desc'), limit(300)));
+    rows = snap.docs.map((d) => d.data());
+  } catch (e) {
+    v.innerHTML = `<div class="a-bar"><h1>السجل</h1></div><div class="a-note">مش قادر يقرا السجل. اتأكد إنك نشرت قواعد الأمان الجديدة في Firebase.<br><small dir="ltr">${esc(e.code || e.message)}</small></div>`;
+    return;
+  }
+  if (S.tab !== 'log') return;
+  const who = [...new Set(rows.map((r) => r.email))];
+  const last = Object.fromEntries(who.map((w) => [w, rows.find((r) => r.email === w && r.action === 'فتح اللوحة') || rows.find((r) => r.email === w)]));
+  const f = S.logFilter && who.includes(S.logFilter) ? S.logFilter : 'all';
+  const list = rows.filter((r) => f === 'all' || r.email === f);
+  v.innerHTML = `<div class="a-bar"><h1>السجل</h1></div>
+    <div class="box"><h3>آخر مرة كل أدمن فتح اللوحة</h3>
+      ${who.length ? `<table class="a-table"><tbody>${who.map((w) => `<tr><td><bdi dir="ltr">${esc(w)}</bdi></td><td>${fmtDate(last[w]?.at)}</td><td class="meta">${esc(last[w]?.device || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="meta">لسه مفيش نشاط متسجل.</p>'}</div>
+    <div class="chips" style="margin:14px 0"><button class="chip ${f === 'all' ? 'on' : ''}" data-lf="all">الكل (${rows.length})</button>
+      ${who.map((w) => `<button class="chip ${f === w ? 'on' : ''}" data-lf="${esc(w)}"><bdi dir="ltr">${esc(w.split('@')[0])}</bdi> (${rows.filter((r) => r.email === w).length})</button>`).join('')}</div>
+    <div class="box"><table class="a-table"><thead><tr><th>الوقت</th><th>الأدمن</th><th>عمل إيه</th><th>الجهاز</th></tr></thead><tbody>
+      ${list.map((r) => `<tr><td>${fmtDate(r.at)}</td><td><bdi dir="ltr">${esc((r.email || '').split('@')[0])}</bdi></td><td>${esc(r.action)}</td><td class="meta">${esc(r.device || '')}</td></tr>`).join('') || '<tr><td colspan="4" class="meta">مفيش.</td></tr>'}
+    </tbody></table></div>
+    <div class="a-note" style="margin-top:12px">السجل بيتكتب من اللوحة نفسها، ومحدش يقدر يعدّله أو يمسحه. بيظهر آخر 300 حركة. «فتح اللوحة» بتتسجل مرة واحدة لكل تاب.</div>`;
+  v.querySelectorAll('[data-lf]').forEach((b) => (b.onclick = () => { S.logFilter = b.dataset.lf; viewLog(); }));
+}
+
 // ---------- Visits ----------
 const SRC = [['direct', 'دخول مباشر'], ['instagram', 'إنستجرام'], ['facebook', 'فيسبوك'], ['tiktok', 'تيك توك'], ['google', 'جوجل'], ['whatsapp', 'واتساب'], ['qr', 'كود QR'], ['other', 'مواقع تانية']];
 const cairoDay = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(d);
@@ -633,16 +678,16 @@ function viewCoupons() {
     if (!/^[A-Z0-9]{3,20}$/.test(code)) return alert('الكود حروف إنجليزي وأرقام بس (3-20)');
     const exp = new Date(fd.get('expires') + 'T23:59:59');
     const data = { percent: Number(fd.get('percent')), active: !!fd.get('active'), expiresAt: Timestamp.fromDate(exp), updatedAt: Timestamp.now() };
-    await guard(() => setDoc(doc(db, 'coupons', code), data), 'اتحفظ الكود');
+    await guard(() => setDoc(doc(db, 'coupons', code), data), 'اتحفظ الكود', `حفظ كود ${code} (${data.percent}%)`);
     S.coupons = S.coupons.filter((c) => c.code !== code).concat([{ ...data, code }]); viewCoupons();
   };
   v.querySelectorAll('[data-tog]').forEach((b) => (b.onclick = async () => {
     const c = S.coupons.find((x) => x.code === b.dataset.tog);
-    await guard(() => updateDoc(doc(db, 'coupons', c.code), { active: !c.active })); c.active = !c.active; viewCoupons();
+    await guard(() => updateDoc(doc(db, 'coupons', c.code), { active: !c.active }), '', `${c.active ? 'وقّف' : 'شغّل'} كود ${c.code}`); c.active = !c.active; viewCoupons();
   }));
   v.querySelectorAll('[data-delc]').forEach((b) => (b.onclick = async () => {
     if (!confirm('تمسح الكود؟')) return;
-    await guard(() => deleteDoc(doc(db, 'coupons', b.dataset.delc)), 'اتمسح'); S.coupons = S.coupons.filter((x) => x.code !== b.dataset.delc); viewCoupons();
+    await guard(() => deleteDoc(doc(db, 'coupons', b.dataset.delc)), 'اتمسح', `مسح كود ${b.dataset.delc}`); S.coupons = S.coupons.filter((x) => x.code !== b.dataset.delc); viewCoupons();
   }));
 }
 
@@ -696,7 +741,7 @@ async function viewSettings() {
       pixelId: String(fd.get('pixelId')).replace(/\D/g, ''), gaId: String(fd.get('gaId')).trim().toUpperCase(),
       payment: { cod: !!fd.get('cod'), codDeposit: !!fd.get('codDeposit'), wallet: !!fd.get('wallet') }, governorates
     });
-    await guard(() => setDoc(doc(db, 'settings', 'store'), data), 'اتحفظت الإعدادات');
+    await guard(() => setDoc(doc(db, 'settings', 'store'), data), 'اتحفظت الإعدادات', 'حفظ الإعدادات والشحن');
     S.settings = data;
   };
   if (!S.owner) return; // only the owner edits the developer card
@@ -712,7 +757,7 @@ async function viewSettings() {
     const phone = String(fd.get('phone')).replace(/\D/g, '');
     if (phone && !/^01[0125]\d{8}$/.test(phone)) return alert('الموبايل لازم يبقى رقم مصري 11 رقم');
     const sup = { name: String(fd.get('name')).trim(), email: String(fd.get('email')).trim(), phone, quote: String(fd.get('quote')).trim() };
-    await guard(() => setDoc(doc(db, 'private', 'support'), sup), 'اتحفظت بيانات التواصل');
+    await guard(() => setDoc(doc(db, 'private', 'support'), sup), 'اتحفظت بيانات التواصل', 'حفظ بيانات المطوّر');
     S.support = sup; renderShell();
   };
 }
