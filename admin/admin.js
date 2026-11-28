@@ -27,8 +27,15 @@ const L = {
   line: { zikra: 'تركيبتنا', inspired: 'مستوحى' }
 };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const money = (n) => Number(n || 0).toLocaleString('en-US') + ' ج';
-const fmtDate = (t) => { const d = t?.toDate ? t.toDate() : (t ? new Date(t) : null); return d ? d.toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' }) : '—'; };
+const EN = !!(window.I18N && I18N.lang === 'en');
+const LOC = EN ? 'en-GB' : 'ar-EG';
+// moneyAr stays Arabic: invoices and WhatsApp messages go to customers
+const moneyAr = (n) => Number(n || 0).toLocaleString('en-US') + ' ج';
+const money = (n) => (EN ? 'EGP ' + Number(n || 0).toLocaleString('en-US') : moneyAr(n));
+const T = (m) => (window.I18N ? String(m).split('\n').map((l) => I18N.tr(l)).join('\n') : m);
+{ const a = window.alert.bind(window), c = window.confirm.bind(window), p = window.prompt.bind(window);
+  window.alert = (m) => a(T(m)); window.confirm = (m) => c(T(m)); window.prompt = (m, d) => p(T(m), d); }
+const fmtDate = (t) => { const d = t?.toDate ? t.toDate() : (t ? new Date(t) : null); return d ? d.toLocaleString(LOC, { dateStyle: 'medium', timeStyle: 'short' }) : '—'; };
 const $ = (sel, root = document) => root.querySelector(sel);
 const appEl = document.getElementById('app');
 const slugify = (s) => String(s).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50);
@@ -72,7 +79,7 @@ onAuthStateChanged(auth, async (user) => {
 });
 
 function renderLogin(err = '') {
-  appEl.innerHTML = `<div class="login"><form class="box" id="login">
+  appEl.innerHTML = `<div class="login"><div class="a-tog login-tog">${window.I18N ? I18N.toggles() : ''}</div><form class="box" id="login">
     <img src="../assets/brand/logo-mark-gold.webp" alt="ذِكرى" style="filter:brightness(.6)">
     <h1 style="text-align:center;font-size:22px">لوحة التحكم</h1>
     <div class="field"><label for="em">الإيميل</label><input id="em" type="email" autocomplete="username" required dir="ltr"></div>
@@ -128,7 +135,7 @@ function renderShell() {
   const newCount = S.orders.filter((o) => o.status === 'new').length;
   appEl.innerHTML = `<header class="a-top"><div class="wrap bar">
       <img src="../assets/brand/logo-mark-gold.webp" alt="ذِكرى">
-      <div class="who"><bdi>${esc(S.user.email)}</bdi><button id="out">خروج</button></div></div>
+      <div class="who"><span class="a-tog">${window.I18N ? I18N.toggles() : ''}</span><bdi>${esc(S.user.email)}</bdi><button id="out">خروج</button></div></div>
     <nav class="a-tabs">${TABS.filter(([k]) => k !== 'log' || S.owner).map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}${k === 'orders' && newCount ? ` (${newCount})` : ''}</button>`).join('')}</nav></header>
     <main class="wrap a-main" id="view"></main>${devCard()}`;
   $('#out').onclick = () => signOut(auth);
@@ -185,12 +192,12 @@ async function deleteOrder(id) {
 }
 
 const depositOf = (o) => (o.payment !== 'wallet' && S.settings?.payment?.cod && S.settings.payment.codDeposit !== false ? o.shipping : 0);
-const payLabel = (o) => (o.payment === 'wallet' ? 'محفظة / إنستاباي' : depositOf(o) ? `عند الاستلام · الشحن ${money(o.shipping)} مقدّم` : 'الدفع عند الاستلام');
+const payLabel = (o, ar) => (o.payment === 'wallet' ? 'محفظة / إنستاباي' : depositOf(o) ? `عند الاستلام · الشحن ${(ar ? moneyAr : money)(o.shipping)} مقدّم` : 'الدفع عند الاستلام');
 function waTemplates(o) {
   const items = (o.items || []).map((i) => `- ${i.name} (${i.size} مل) × ${i.qty}`).join('\n');
   const addr = `${o.address.govName} - ${o.address.zoneName} - ${o.address.street}${o.address.landmark ? ' (' + o.address.landmark + ')' : ''}`;
   return [
-    ['تأكيد الأوردر', `أهلاً ${o.customer.name} 👋\nمعاك ذِكرى. استلمنا طلبك رقم ${o.id}:\n${items}\nالإجمالي ${money(o.total)} شامل الشحن (${payLabel(o)}).${depositOf(o) ? `\nمن فضلك حوّل مصاريف الشحن ${money(o.shipping)} على ${S.settings.walletNumber || 'المحفظة'} وابعتلنا صورة التحويل، والباقي ${money(o.total - o.shipping)} للمندوب.` : ''}\nنأكد الطلب؟`],
+    ['تأكيد الأوردر', `أهلاً ${o.customer.name} 👋\nمعاك ذِكرى. استلمنا طلبك رقم ${o.id}:\n${items}\nالإجمالي ${moneyAr(o.total)} شامل الشحن (${payLabel(o, true)}).${depositOf(o) ? `\nمن فضلك حوّل مصاريف الشحن ${moneyAr(o.shipping)} على ${S.settings.walletNumber || 'المحفظة'} وابعتلنا صورة التحويل، والباقي ${moneyAr(o.total - o.shipping)} للمندوب.` : ''}\nنأكد الطلب؟`],
     ['تأكيد العنوان + اللوكيشن', `ممكن تأكدلنا العنوان ده؟\n${addr}\nولو تقدر تبعتلنا اللوكيشن من واتساب (📎 ← الموقع) علشان المندوب يوصلك أسرع 🙏`],
     ['اتشحن', `طلبك ${o.id} اتشحن 🚚 وهيوصلك قريب إن شاء الله. لو عندك أي سؤال كلمنا هنا.`]
   ];
@@ -272,7 +279,7 @@ async function changeStatus(o, to) {
 async function printInvoice(o) {
   const s = S.settings || {};
   const wa = (s.whatsapp || '').replace(/^20/, '0');
-  const pay = payLabel(o);
+  const pay = payLabel(o, true);
   const d = o.createdAt?.toDate ? o.createdAt.toDate() : new Date();
   const testers = o.items.filter((i) => i.tester).reduce((n, i) => n + i.qty, 0);
   $('#invoice').innerHTML = `<div class="inv">
@@ -287,17 +294,17 @@ async function printInvoice(o) {
       <div class="inv-box"><h4>التوصيل</h4><b>${esc(o.address.govName)} - ${esc(o.address.zoneName)}</b><div>${esc(o.address.street)}</div>${o.address.landmark ? `<div class="inv-muted">${esc(o.address.landmark)}</div>` : ''}</div>
     </section>
     <table class="inv-table"><thead><tr><th>العطر</th><th>الحجم</th><th>السعر</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>
-      ${o.items.map((i) => `<tr><td><b dir="auto">${esc(i.name)}</b>${i.tester ? '<div class="inv-gift">+ تستر 3 مل هدية</div>' : ''}</td><td>${i.size} مل</td><td>${money(i.price)}</td><td>${i.qty}</td><td>${money(i.price * i.qty)}</td></tr>`).join('')}
+      ${o.items.map((i) => `<tr><td><b dir="auto">${esc(i.name)}</b>${i.tester ? '<div class="inv-gift">+ تستر 3 مل هدية</div>' : ''}</td><td>${i.size} مل</td><td>${moneyAr(i.price)}</td><td>${i.qty}</td><td>${moneyAr(i.price * i.qty)}</td></tr>`).join('')}
     </tbody></table>
     <section class="inv-bottom">
       <div class="inv-pay"><h4>طريقة الدفع</h4><span class="inv-pill">${pay}</span>
         ${o.payment === 'wallet' && s.walletNumber ? `<div class="inv-muted">على رقم <span dir="ltr">${esc(s.walletNumber)}</span></div>` : ''}
-        ${o.payment !== 'wallet' ? `<div class="inv-muted">المطلوب من المندوب: <b>${money(o.total - depositOf(o))}</b>${depositOf(o) ? ` <span>(الشحن ${money(o.shipping)} اتدفع مقدّم)</span>` : ''}</div>` : ''}</div>
+        ${o.payment !== 'wallet' ? `<div class="inv-muted">المطلوب من المندوب: <b>${moneyAr(o.total - depositOf(o))}</b>${depositOf(o) ? ` <span>(الشحن ${moneyAr(o.shipping)} اتدفع مقدّم)</span>` : ''}</div>` : ''}</div>
       <div class="inv-totals">
-        <div><span>المجموع</span><span>${money(o.subtotal)}</span></div>
-        ${o.discount ? `<div><span>خصم ${esc(o.coupon)}</span><span>−${money(o.discount)}</span></div>` : ''}
-        <div><span>الشحن (${esc(o.address.govName)})</span><span>${money(o.shipping)}</span></div>
-        <div class="inv-grand"><span>الإجمالي</span><span>${money(o.total)}</span></div>
+        <div><span>المجموع</span><span>${moneyAr(o.subtotal)}</span></div>
+        ${o.discount ? `<div><span>خصم ${esc(o.coupon)}</span><span>−${moneyAr(o.discount)}</span></div>` : ''}
+        <div><span>الشحن (${esc(o.address.govName)})</span><span>${moneyAr(o.shipping)}</span></div>
+        <div class="inv-grand"><span>الإجمالي</span><span>${moneyAr(o.total)}</span></div>
       </div>
     </section>
     ${testers ? `<div class="inv-tip"><b>جرّب قبل ما تفتح:</b> جرّب التستر الأول وسيب الريحة تاخد وقتها، وخلّي الزجاجة الكبيرة مقفولة لحد ما تتأكد إنها ريحتك. الزجاجة المفتوحة مابتترجعش.</div>` : ''}
@@ -652,7 +659,7 @@ async function viewVisits() {
       ${srcTot.length ? srcTot.map(([l, n]) => `<div class="bar-row"><span>${l}</span><i style="--w:${(n / srcMax * 100).toFixed(1)}%"></i><b>${n}</b></div>`).join('') : '<p class="meta">لسه مفيش زيارات.</p>'}</div>
     <div class="box" style="margin-top:12px"><h3>يوم بيوم (آخر 14 يوم)</h3>
       <table class="a-table"><thead><tr><th>اليوم</th><th>زوار</th><th>طلبات</th><th>نسبة الشرا</th></tr></thead><tbody>
-      ${rows.map((d) => { const vis = byDay[d]?.v || 0, ord = ordersOn[d] || 0; return `<tr><td>${new Date(d + 'T12:00:00').toLocaleDateString('ar-EG-u-nu-latn', { weekday: 'short', day: 'numeric', month: 'numeric' })}</td><td>${vis}</td><td>${ord}</td><td>${vis ? (ord / vis * 100).toFixed(1) + '%' : '—'}</td></tr>`; }).join('')}
+      ${rows.map((d) => { const vis = byDay[d]?.v || 0, ord = ordersOn[d] || 0; return `<tr><td>${new Date(d + 'T12:00:00').toLocaleDateString(EN ? 'en-GB' : 'ar-EG-u-nu-latn', { weekday: 'short', day: 'numeric', month: 'numeric' })}</td><td>${vis}</td><td>${ord}</td><td>${vis ? (ord / vis * 100).toFixed(1) + '%' : '—'}</td></tr>`; }).join('')}
       </tbody></table></div>
     <div class="a-note" style="margin-top:12px">الرقم ده عدد <b>الأجهزة</b> اللي فتحت الموقع في اليوم (نفس الموبايل بيتحسب مرة واحدة في اليوم مهما فتح صفحات). الطلبات من غير الملغية. "جم منين" بتتحدد من أول صفحة دخلها الزائر؛ ولو عايز تفرّق بين إعلان وبوست، حط في لينك الإعلان <bdi dir="ltr">?utm_source=instagram</bdi> مثلاً.</div>`;
 }
@@ -669,7 +676,7 @@ function viewCoupons() {
       <button class="btn btn-dark btn-sm">احفظ الكود</button>
       <small class="meta">الكود بيتقفل لوحده بعد آخر يوم. لو كتبت كود موجود هيتعدّل.</small></form>
     <div class="box"><table class="a-table"><thead><tr><th>الكود</th><th>الخصم</th><th>آخر يوم</th><th>الحالة</th><th></th></tr></thead><tbody>
-    ${S.coupons.map((c) => { const [l, cls] = couponState(c); return `<tr><td dir="ltr" style="text-align:right">${esc(c.code)}</td><td>${c.percent}%</td><td>${c.expiresAt?.toDate ? c.expiresAt.toDate().toLocaleDateString('ar-EG') : '—'}</td><td><span class="st ${cls}">${l}</span></td>
+    ${S.coupons.map((c) => { const [l, cls] = couponState(c); return `<tr><td dir="ltr" style="text-align:right">${esc(c.code)}</td><td>${c.percent}%</td><td>${c.expiresAt?.toDate ? c.expiresAt.toDate().toLocaleDateString(LOC) : '—'}</td><td><span class="st ${cls}">${l}</span></td>
       <td class="btn-row"><button class="c-remove" data-tog="${esc(c.code)}">${c.active ? 'وقّف' : 'شغّل'}</button><button class="c-remove" data-delc="${esc(c.code)}">امسح</button></td></tr>`; }).join('') || '<tr><td colspan="5">مفيش أكواد لسه.</td></tr>'}
     </tbody></table></div>`;
   $('#cf').onsubmit = async (e) => {

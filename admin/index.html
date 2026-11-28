@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<script>(function(){try{var d=document.documentElement,l=localStorage.getItem('zikra_lang'),t=localStorage.getItem('zikra_theme');if(t==='dark')d.dataset.theme='dark';if(l==='en'){d.lang='en';d.dir='ltr';}}catch(e){}})();</script>
 <title>لوحة التحكم | ذِكرى</title>
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/brand/favicon-32.png">
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600&family=Cormorant+Garamond:wght@500&family=El+Messiri:wght@500;600;700&display=swap" rel="stylesheet">
@@ -12,8 +13,10 @@
 </head>
 <body class="admin">
 <div id="app"><p class="empty">جاري التحميل…</p></div>
-<div id="invoice" aria-hidden="true"></div>
+<div id="invoice" aria-hidden="true" data-no-i18n></div>
 <script src="../firebase-config.js"></script>
+<script src="i18n-admin.js"></script>
+<script src="../assets/js/i18n.js"></script>
 <script type="module" src="admin.js"></script>
 </body>
 </html>

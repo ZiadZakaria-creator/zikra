@@ -184,6 +184,10 @@
     [/^(.+) - (.+) - (.+)$/, (m) => (GOV[m[1]] ? `${GOV[m[1]]} - ${m[2]} - ${m[3]}` : null)],
     [/^[^؀-ۿ]*$/, () => null]
   ];
+  // Extra strings from other pages (the admin loads i18n-admin.js first)
+  const X = window.I18N_EXTRA || {};
+  Object.assign(EN, X.dict || {});
+  PATTERNS.unshift(...(X.patterns || []).map(([re, f]) => [re, (m) => f(m, { money, GOV })]));
   function tr(s) {
     if (LANG !== 'en' || !s) return s;
     if (EN[s] !== undefined) return EN[s];
