@@ -11,6 +11,7 @@ const env = await initializeTestEnvironment({
 await env.withSecurityRulesDisabled(async (ctx) => {
   const db = ctx.firestore();
   await setDoc(doc(db, 'admins/admin1'), { email: 'a@zikra.test' });
+  await setDoc(doc(db, 'admins/owner1'), { email: 'o@zikra.test', owner: true });
   await setDoc(doc(db, 'settings/store'), { shippingFees: { cairo: 85, alex: 120, aswan: 200 } });
   await setDoc(doc(db, 'products/p1'), { name: '007' });
   await setDoc(doc(db, 'coupons/ZIKRA10'), { percent: 10, active: true, expiresAt: Timestamp.fromDate(new Date(Date.now() + 864e5)) });
@@ -21,6 +22,7 @@ await env.withSecurityRulesDisabled(async (ctx) => {
 const guest = env.unauthenticatedContext().firestore();
 const admin = env.authenticatedContext('admin1').firestore();
 const stranger = env.authenticatedContext('someone').firestore();
+const owner = env.authenticatedContext('owner1').firestore();
 
 let n = 0;
 const order = (over = {}) => {
@@ -90,7 +92,9 @@ await t('admin can read stats', async () => { await assertSucceeds(getDocs(colle
 await t('guest cannot read private', () => assertFails(getDoc(doc(guest, 'private/support'))));
 await t('non-admin cannot read private', () => assertFails(getDoc(doc(stranger, 'private/support'))));
 await t('guest cannot write private', () => assertFails(setDoc(doc(guest, 'private/support'), { email: 'x' })));
-await t('admin can write and read private', async () => { await assertSucceeds(setDoc(doc(admin, 'private/support'), { email: 'dev@example.com' })); await assertSucceeds(getDoc(doc(admin, 'private/support'))); });
+await t('owner can write private', () => assertSucceeds(setDoc(doc(owner, 'private/support'), { email: 'dev@example.com' })));
+await t('other admins can read private', () => assertSucceeds(getDoc(doc(admin, 'private/support'))));
+await t('other admins cannot write private', () => assertFails(setDoc(doc(admin, 'private/support'), { email: 'x' })));
 
 await env.cleanup();
 for (const [s, name] of results) console.log(s, name);
