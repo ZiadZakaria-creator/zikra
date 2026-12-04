@@ -108,6 +108,12 @@ await t('owner can read log', () => assertSucceeds(getDocs(collection(owner, 'ad
 await t('nobody can edit log', () => assertFails(updateDoc(doc(owner, 'adminLog/l1'), { action: 'x' })));
 await t('nobody can delete log', () => assertFails(deleteDoc(doc(owner, 'adminLog/l1'))));
 
+// Store pause
+await t('admin (not owner) cannot pause the store', () => assertFails(setDoc(doc(admin, 'settings/status'), { closeAt: Timestamp.fromDate(new Date(2020, 0, 1)) })));
+await t('order accepted while store is open', async () => { await assertSucceeds(setDoc(doc(owner, 'settings/status'), { closeAt: Timestamp.fromDate(new Date(2099, 0, 1)) })); await assertSucceeds(create(guest, order())); });
+await t('order refused after the pause time', async () => { await assertSucceeds(setDoc(doc(owner, 'settings/status'), { closeAt: Timestamp.fromDate(new Date(2020, 0, 1)) })); await assertFails(create(guest, order())); });
+await t('order accepted after reopening', async () => { await assertSucceeds(setDoc(doc(owner, 'settings/status'), { closeAt: null })); await assertSucceeds(create(guest, order())); });
+
 await env.cleanup();
 for (const [s, name] of results) console.log(s, name);
 const failed = results.filter(([s]) => s === 'FAIL').length;

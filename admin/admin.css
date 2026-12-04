@@ -154,3 +154,9 @@ html[data-theme="dark"] .a-search,html[data-theme="dark"] .form .field input,htm
 html[data-theme="dark"] .login img{filter:none!important}
 html[data-theme="dark"] .p-tile img{background:#efe9df}
 html[dir="ltr"] .inv,html[dir="ltr"] #invoice{direction:rtl}
+.pause{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--ink);color:var(--cream);border:1px solid var(--gold);border-radius:16px;padding:14px 18px;margin-bottom:16px}
+.pause b{color:var(--gold-2);font-weight:600}.pause small{display:block;color:var(--soft);font-size:12px;margin-top:2px}
+.pause .clock{font-family:var(--head);font-size:34px;letter-spacing:.04em;direction:ltr;text-align:start;color:#fff}
+.pause.is-off{border-color:#c0392b;background:#2a1210}.pause.is-off b{color:#f0a59b}
+html[dir="ltr"] .pause .clock{text-align:left}
+.pause .btn-line{background:transparent;color:var(--cream);border:1px solid rgba(198,161,91,.6)}

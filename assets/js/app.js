@@ -366,6 +366,29 @@
     } catch (e) { /* counting must never break the shop */ }
   }
 
+  // ---------- Store pause ----------
+  // settings/status.closeAt is read live (not from the hourly catalog) so closing and reopening take effect at once.
+  function closedScreen(settings) {
+    const wa = (settings.whatsapp || '').replace(/\D/g, '');
+    const el = document.createElement('div'); el.className = 'store-closed';
+    el.innerHTML = `<div class="sc-in"><img src="${BUILT && location.pathname.includes("/p/") ? "../../" : ""}assets/brand/logo-mark-gold.webp" alt="ذِكرى" onerror="this.remove()">
+      <h1>المتجر مقفول مؤقتاً</h1><p>بنجهّز حاجة جديدة، وهنرجع قريب.</p>
+      ${wa ? `<a class="btn btn-gold" href="https://wa.me/${wa}" target="_blank" rel="noopener">كلّمنا على واتساب</a>` : ''}</div>`;
+    document.body.appendChild(el); document.documentElement.classList.add('is-closed');
+  }
+  async function watchStatus(settings) {
+    if (!FB || (!BUILT && !window.FIRESTORE_EMULATOR)) return;
+    try {
+      const r = await fetch(`${fsBase()}/settings/status?key=${FB.apiKey}`, { cache: 'no-store' });
+      if (!r.ok) return;
+      const d = fromFs({ mapValue: { fields: (await r.json()).fields || {} } });
+      if (!(d.closeAt instanceof Date)) return;
+      const ms = d.closeAt - Date.now();
+      if (ms <= 0) return closedScreen(settings);
+      if (ms < 2147483647) setTimeout(() => closedScreen(settings), ms);
+    } catch (e) { /* never block the shop on this check */ }
+  }
+
   async function boot(active) {
     try {
       const catalog = await loadCatalog();
@@ -374,6 +397,7 @@
       loadAnalytics(catalog.settings);
       registerSW();
       bindQuickAdd(catalog);
+      watchStatus(catalog.settings);
       setTimeout(countVisit, 1500);
       return catalog;
     } catch (err) {

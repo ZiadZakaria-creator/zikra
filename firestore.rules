@@ -28,7 +28,8 @@ service cloud.firestore {
     }
     match /settings/{id} {
       allow read: if true;
-      allow write: if isAdmin();
+      // settings/status (pausing the store) is the owner's switch
+      allow write: if isAdmin() && (id != 'status' || isOwner());
     }
 
     // Admin-only data (e.g. the developer's contact card shown inside the panel).
@@ -107,6 +108,10 @@ service cloud.firestore {
         && d.discount == math.round(d.subtotal * c.percent / 100);
     }
 
+    function storeOpen() {
+      let st = /databases/$(db)/documents/settings/status;
+      return !exists(st) || get(st).data.get('closeAt', null) == null || request.time < get(st).data.closeAt;
+    }
     function validOrder(id, d) {
       return id.matches('^ZK-[0-9]{6}-[A-HJ-NP-Z2-9]{4}$') && d.id == id
         && d.keys().hasOnly(['id', 'createdAt', 'status', 'customer', 'address', 'items', 'subtotal',
@@ -115,6 +120,7 @@ service cloud.firestore {
                             'shipping', 'discount', 'coupon', 'total', 'payment', 'notes'])
         && d.status == 'new'
         && d.createdAt == request.time
+        && storeOpen()
         && validCustomer(d.customer)
         && validAddress(d.address)
         && d.items is list && d.items.size() >= 1 && d.items.size() <= 20
