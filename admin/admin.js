@@ -352,7 +352,7 @@ async function printInvoice(o) {
 // ---------- Products ----------
 function viewProducts() {
   const v = $('#view');
-  v.innerHTML = `${publishNote}<div class="a-bar"><h1>المنتجات (${S.products.length})</h1><div class="btn-row">
+  v.innerHTML = `${pauseCard()}${publishNote}<div class="a-bar"><h1>المنتجات (${S.products.length})</h1><div class="btn-row">
     ${S.products.length ? '' : '<button class="btn btn-line btn-sm" id="seed">استورد العطور الحالية من الموقع</button>'}
     <button class="btn btn-line btn-sm" id="xexp">نزّل شيت Excel</button>
     <label class="btn btn-line btn-sm" for="ximp">استورد من Excel</label><input type="file" id="ximp" accept=".xlsx,.xls,.csv" hidden>
@@ -363,6 +363,7 @@ function viewProducts() {
       return `<button class="p-tile ${p.active === false ? 'off' : ''}" data-p="${esc(p.id)}">${src ? `<img src="${esc(src)}" alt="">` : '<div class="noimg">مفيش صورة</div>'}
         <div class="b"><b><bdi>${esc(p.name)}</bdi></b><small>${L.gender[p.gender] || ''} · ${(p.variants || []).map((x) => x.size + ' مل').join('، ')}</small>
         <small>${p.active === false ? 'مخفي' : stock ? 'المخزون: ' + stock : '<span class="warn-ic">خلص</span>'}</small></div></button>`;
+  bindPause();
     }).join('')}</div>`;
   $('#newp').onclick = () => openProduct(null);
   v.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => openProduct(b.dataset.p)));
