@@ -149,6 +149,7 @@
     'إزاي أعرف الريحة مناسبة ليا؟': 'How do I know a scent suits me?', 'جرّب': 'Try', '، أو كلمنا على واتساب ونساعدك.': ', or message us on WhatsApp and we will help.',
     'أسرع طريقة هي واتساب.': 'WhatsApp is the fastest way.', 'أونلاين فقط، مفيش فرع. بنوصل كل محافظات مصر.': 'Online only, no branches. We deliver all over Egypt.',
     'المتجر مقفول مؤقتاً': 'The store is temporarily closed', 'بنجهّز حاجة جديدة، وهنرجع قريب.': 'We are preparing something new and will be back soon.', 'كلّمنا على واتساب': 'Message us on WhatsApp',
+    'المتجر هيقفل مؤقتاً خلال': 'The store pauses in', 'اطلب قبل الميعاد ده، وهنرجع بعدها قريب.': 'Order before then; we will be back soon after.', 'أيام': 'Days', 'ساعات': 'Hours', 'دقايق': 'Minutes', 'ثواني': 'Seconds', 'تسوّق دلوقتي': 'Shop now',
     // Titles
     'ذِكرى | عطور أونلاين بتوصيل لكل مصر': 'Zikra | Perfumes delivered all over Egypt', 'كل العطور | ذِكرى': 'All perfumes | Zikra', 'اعرف ريحتك | ذِكرى': 'Find your scent | Zikra',
     'عننا | ذِكرى': 'About | Zikra', 'الشحن والتوصيل | ذِكرى': 'Shipping | Zikra', 'الاستبدال والاسترجاع | ذِكرى': 'Returns | Zikra', 'الأسئلة الشائعة | ذِكرى': 'FAQ | Zikra',

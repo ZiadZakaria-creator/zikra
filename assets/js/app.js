@@ -376,7 +376,23 @@
       ${wa ? `<a class="btn btn-gold" href="https://wa.me/${wa}" target="_blank" rel="noopener">كلّمنا على واتساب</a>` : ''}</div>`;
     document.body.appendChild(el); document.documentElement.classList.add('is-closed');
   }
-  async function watchStatus(settings) {
+  // Home page: a live countdown to the real pause time (only shown while a pause is scheduled)
+  function homeCountdown(closeAt) {
+    const main = document.querySelector('main'); if (!main) return;
+    const el = document.createElement('section'); el.className = 'pause-strip';
+    el.innerHTML = `<div class="wrap ps-in"><div class="ps-t"><b>المتجر هيقفل مؤقتاً خلال</b><small>اطلب قبل الميعاد ده، وهنرجع بعدها قريب.</small></div>
+      <div class="ps-clock" dir="ltr">${['أيام', 'ساعات', 'دقايق', 'ثواني'].map((l) => `<div><span>00</span><i>${l}</i></div>`).join('')}</div>
+      <a class="btn btn-gold" href="shop.html">تسوّق دلوقتي</a></div>`;
+    const hero = main.querySelector('.hero'); if (hero) hero.after(el); else main.prepend(el);
+    const cells = el.querySelectorAll('.ps-clock span');
+    const tick = () => {
+      const s = Math.max(0, Math.floor((closeAt - Date.now()) / 1000));
+      [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60].forEach((n, i) => { cells[i].textContent = String(n).padStart(2, '0'); });
+      if (!s) clearInterval(h);
+    };
+    const h = setInterval(tick, 1000); tick();
+  }
+  async function watchStatus(settings, active) {
     if (!FB || (!BUILT && !window.FIRESTORE_EMULATOR)) return;
     try {
       const r = await fetch(`${fsBase()}/settings/status?key=${FB.apiKey}`, { cache: 'no-store' });
@@ -385,6 +401,7 @@
       if (!(d.closeAt instanceof Date)) return;
       const ms = d.closeAt - Date.now();
       if (ms <= 0) return closedScreen(settings);
+      if (active === 'home') homeCountdown(d.closeAt);
       if (ms < 2147483647) setTimeout(() => closedScreen(settings), ms);
     } catch (e) { /* never block the shop on this check */ }
   }
@@ -397,7 +414,7 @@
       loadAnalytics(catalog.settings);
       registerSW();
       bindQuickAdd(catalog);
-      watchStatus(catalog.settings);
+      watchStatus(catalog.settings, active);
       setTimeout(countVisit, 1500);
       return catalog;
     } catch (err) {

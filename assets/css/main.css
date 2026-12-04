@@ -451,3 +451,13 @@ html[dir="ltr"] .tester-note{direction:ltr}
 .store-closed .sc-in{max-width:420px;display:grid;gap:14px;justify-items:center}
 .store-closed img{width:110px}.store-closed h1{font-family:var(--head);color:var(--gold-2);font-size:30px}.store-closed p{color:#d9d0c0}
 html.is-closed body{overflow:hidden}
+
+/* ---------- Home countdown to a scheduled pause ---------- */
+.pause-strip{background:linear-gradient(90deg,#1a140c,#2b2117 50%,#1a140c);border-top:1px solid rgba(198,161,91,.45);border-bottom:1px solid rgba(198,161,91,.45);color:#f6f0e6}
+.ps-in{display:flex;align-items:center;justify-content:space-between;gap:18px;padding-top:18px;padding-bottom:18px;flex-wrap:wrap}
+.ps-t b{display:block;font-family:var(--head);font-size:22px;color:var(--gold-2)}.ps-t small{color:#d9d0c0;font-size:13px}
+.ps-clock{display:flex;gap:10px}
+.ps-clock div{min-width:64px;text-align:center;background:rgba(0,0,0,.35);border:1px solid rgba(198,161,91,.35);border-radius:12px;padding:8px 6px}
+.ps-clock span{display:block;font-family:var(--head);font-size:30px;line-height:1.1;color:#fff;font-variant-numeric:tabular-nums}
+.ps-clock i{font-style:normal;font-size:11px;color:#cfc4b2}
+@media (max-width:640px){.ps-in{justify-content:center;text-align:center}.ps-clock div{min-width:58px}.ps-clock span{font-size:26px}}
