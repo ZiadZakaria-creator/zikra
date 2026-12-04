@@ -117,6 +117,8 @@ async function loadAll() {
     getDoc(doc(db, 'private', 'support')).catch(() => null)
   ]);
   S.support = sp && sp.exists() ? sp.data() : null;
+  const ss = await getDoc(doc(db, 'settings', 'status')).catch(() => null);
+  S.closeAt = ss && ss.exists() && ss.data().closeAt?.toDate ? ss.data().closeAt.toDate() : null;
   S.settings = st.exists() ? st.data() : null;
   S.products = ps.docs.map((d) => ({ ...d.data(), id: d.id })).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   S.orders = os.docs.map((d) => ({ ...d.data(), id: d.id }));
@@ -157,13 +159,37 @@ function priceIssues(o) {
   }
   return issues;
 }
+// ---------- Store pause (owner) ----------
+const two = (n) => String(n).padStart(2, '0');
+function leftText(ms) { const s = Math.max(0, Math.floor(ms / 1000)); const d = Math.floor(s / 86400); return `${d ? d + ' يوم · ' : ''}${two(Math.floor(s / 3600) % 24)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; }
+function pauseCard() {
+  if (!S.closeAt) return '';
+  const closed = S.closeAt <= new Date();
+  return `<div class="pause ${closed ? 'is-off' : ''}" id="pause"><div><b>${closed ? 'المتجر مقفول دلوقتي' : 'المتجر هيقفل خلال'}</b>
+    ${closed ? `<small>من ${fmtDate(S.closeAt)}. العملاء شايفين صفحة «المتجر مقفول مؤقتاً»، ومفيش طلبات بتتسجل.</small>` : `<div class="clock" id="clock">${leftText(S.closeAt - Date.now())}</div><small>${fmtDate(S.closeAt)}</small>`}</div>
+    ${S.owner ? `<button class="btn ${closed ? 'btn-gold' : 'btn-line'} btn-sm" id="reopen">${closed ? 'افتح المتجر' : 'الغي الإيقاف'}</button>` : ''}</div>`;
+}
+async function setCloseAt(date, log) {
+  await guard(() => setDoc(doc(db, 'settings', 'status'), { closeAt: date ? Timestamp.fromDate(date) : null, updatedAt: Timestamp.now(), by: S.user.email }), date ? 'اتحفظ ميعاد الإيقاف' : 'المتجر اتفتح', log);
+  S.closeAt = date; renderShell();
+}
+function bindPause() {
+  const b = $('#reopen'); if (b) b.onclick = () => { if (confirm('تفتح المتجر للعملاء تاني؟')) setCloseAt(null, 'فتح المتجر'); };
+  clearInterval(S._tick);
+  if (S.closeAt && S.closeAt > new Date()) S._tick = setInterval(() => {
+    const c = $('#clock'); if (!c) return clearInterval(S._tick);
+    const ms = S.closeAt - Date.now(); if (ms <= 0) { clearInterval(S._tick); renderShell(); return; }
+    c.textContent = T(leftText(ms));
+  }, 1000);
+}
+
 function viewOrders() {
   const v = $('#view');
   const counts = Object.fromEntries(STATUS.map(([k]) => [k, S.orders.filter((o) => o.status === k).length]));
   const q = S.q.trim();
   const list = S.orders.filter((o) => (S.filter === 'all' || o.status === S.filter)
     && (!q || o.id.includes(q.toUpperCase()) || (o.customer?.phone || '').includes(q) || (o.customer?.name || '').includes(q)));
-  v.innerHTML = `<div class="a-bar"><h1>الطلبات</h1><input class="a-search" id="q" placeholder="رقم الأوردر أو الموبايل أو الاسم" value="${esc(S.q)}"></div>
+  v.innerHTML = `${pauseCard()}<div class="a-bar"><h1>الطلبات</h1><input class="a-search" id="q" placeholder="رقم الأوردر أو الموبايل أو الاسم" value="${esc(S.q)}"></div>
     <div class="chips" style="margin-bottom:14px"><button class="chip ${S.filter === 'all' ? 'on' : ''}" data-f="all">الكل (${S.orders.length})</button>
     ${STATUS.map(([k, l]) => `<button class="chip ${S.filter === k ? 'on' : ''}" data-f="${k}">${l} (${counts[k]})</button>`).join('')}</div>
     <div class="a-list">${list.length ? list.map((o) => `<div class="o-row"><button class="o-card" data-o="${esc(o.id)}">
@@ -172,6 +198,7 @@ function viewOrders() {
       <div class="tot">${money(o.total)}<div class="meta">${o.payment === 'wallet' ? 'محفظة' : depositOf(o) ? 'استلام · شحن مقدّم' : 'عند الاستلام'}</div></div>
       <span class="st st-${o.status}">${STATUS_L[o.status] || o.status}</span></button>
       <button class="o-del" data-del="${esc(o.id)}" aria-label="امسح الطلب ${esc(o.id)}" title="امسح الطلب نهائياً">${TRASH}</button></div>`).join('') : '<p class="empty">مفيش طلبات هنا.</p>'}</div>`;
+  bindPause();
   $('#q').oninput = (e) => { S.q = e.target.value; const pos = e.target.selectionStart; viewOrders(); const el = $('#q'); el.focus(); el.setSelectionRange(pos, pos); };
   v.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { S.filter = b.dataset.f; viewOrders(); }));
   v.querySelectorAll('[data-o]').forEach((b) => (b.onclick = () => openOrder(b.dataset.o)));
@@ -751,6 +778,19 @@ async function viewSettings() {
     await guard(() => setDoc(doc(db, 'settings', 'store'), data), 'اتحفظت الإعدادات', 'حفظ الإعدادات والشحن');
     S.settings = data;
   };
+  if (S.owner) {
+    const local = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
+    const pre = S.closeAt || new Date(2026, 11, 5, 0, 0);
+    v.insertAdjacentHTML('beforeend', `<form class="form" id="pausef" style="margin-top:16px"><div class="box"><h3>إيقاف المتجر <small class="meta">(صاحب المتجر بس)</small></h3>
+      <p class="meta">في الميعاد ده بالظبط، الموقع بيعرض للعملاء صفحة «المتجر مقفول مؤقتاً»، والطلبات بتترفض، لحد ما تفتحه تاني من هنا أو من صفحة الطلبات.</p>
+      <div class="field"><label>يقفل في</label><input type="datetime-local" name="at" value="${local(pre)}" required></div>
+      <div class="btn-row"><button class="btn btn-dark btn-sm">احفظ ميعاد الإيقاف</button><button type="button" class="btn btn-danger btn-sm" id="closenow">اقفل دلوقتي</button>
+      ${S.closeAt ? '<button type="button" class="btn btn-gold btn-sm" id="openp">افتح المتجر</button>' : ''}</div>
+      ${S.closeAt ? `<p class="meta">المتجر ${S.closeAt <= new Date() ? 'مقفول من' : 'هيقفل في'} ${fmtDate(S.closeAt)}</p>` : ''}</div></form>`);
+    $('#pausef').onsubmit = (e) => { e.preventDefault(); const d = new Date(new FormData(e.target).get('at')); if (isNaN(d)) return; setCloseAt(d, `ميعاد إيقاف المتجر: ${fmtDate(d)}`); };
+    $('#closenow').onclick = () => { if (confirm('تقفل المتجر دلوقتي؟ العملاء مش هيقدروا يطلبوا لحد ما تفتحه.')) setCloseAt(new Date(), 'قفل المتجر'); };
+    const op = $('#openp'); if (op) op.onclick = () => { if (confirm('تفتح المتجر للعملاء تاني؟')) setCloseAt(null, 'فتح المتجر'); };
+  }
   if (!S.owner) return; // only the owner edits the developer card
   const d = S.support || {};
   v.insertAdjacentHTML('beforeend', `<form class="form" id="devf" style="margin-top:16px"><div class="box"><h3>تواصل مع المطوّر <small class="meta">(بيظهر للأدمنز بس، تحت كل صفحة في اللوحة)</small></h3>

@@ -81,6 +81,11 @@ window.I18N_EXTRA = {
     'مش قادر يقرا السجل. اتأكد إنك نشرت قواعد الأمان الجديدة في Firebase.': 'Cannot read the log. Make sure the new security rules are published in Firebase.',
     'فتح اللوحة': 'Opened the panel', 'نزّل شيت Excel ': 'Downloaded Excel sheet', 'حفظ الإعدادات والشحن': 'Saved settings & shipping', 'استيراد العطور من الموقع': 'Imported perfumes from the site', 'حفظ بيانات المطوّر': 'Saved developer contact',
     'جهاز تاني': 'Other device', 'متصفح تاني': 'Other browser',
+    'المتجر مقفول دلوقتي': 'The store is closed now', 'المتجر هيقفل خلال': 'The store closes in', 'افتح المتجر': 'Open the store', 'الغي الإيقاف': 'Cancel the pause',
+    'تفتح المتجر للعملاء تاني؟': 'Open the store to customers again?', 'تقفل المتجر دلوقتي؟ العملاء مش هيقدروا يطلبوا لحد ما تفتحه.': 'Close the store now? Customers cannot order until you open it.',
+    'اتحفظ ميعاد الإيقاف': 'Pause time saved', 'المتجر اتفتح': 'Store opened', 'إيقاف المتجر': 'Pause the store', '(صاحب المتجر بس)': '(owner only)', 'يقفل في': 'Closes at',
+    'احفظ ميعاد الإيقاف': 'Save pause time', 'اقفل دلوقتي': 'Close now', 'فتح المتجر': 'Opened the store', 'قفل المتجر': 'Closed the store',
+    'في الميعاد ده بالظبط، الموقع بيعرض للعملاء صفحة «المتجر مقفول مؤقتاً»، والطلبات بتترفض، لحد ما تفتحه تاني من هنا أو من صفحة الطلبات.': 'At this exact time the site shows customers a "temporarily closed" page and orders are refused, until you open it again here or from the Orders page.',
     'حصلت مشكلة:': 'Something went wrong:', 'مش قادرين نقرا الصورة:': 'Could not read the image:', 'السعر الحالي': 'current price', 'ج': 'EGP'
   },
   patterns: [
@@ -100,6 +105,10 @@ window.I18N_EXTRA = {
     [/^(.+) · مطوّر المتجر$/, (m) => `${m[1]} · Store developer`],
     [/^تمسح الطلب (\S+) \((.+)\) نهائياً؟ مش هتقدر ترجّعه\.$/, (m) => `Delete order ${m[1]} (${m[2]}) permanently? This cannot be undone.`],
     [/^الكل \((\d+)\)$/, (m) => `All (${m[1]})`],
+    [/^(\d+) يوم · (.+)$/, (m) => `${m[1]} day${m[1] === '1' ? '' : 's'} · ${m[2]}`],
+    [/^من (.+)\. العملاء شايفين صفحة «المتجر مقفول مؤقتاً»، ومفيش طلبات بتتسجل\.$/, (m) => `Since ${m[1]}. Customers see the "temporarily closed" page and no orders are taken.`],
+    [/^ميعاد إيقاف المتجر: (.+)$/, (m) => `Store pause time: ${m[1]}`],
+    [/^المتجر (مقفول من|هيقفل في) (.+)$/, (m) => `The store ${m[1] === 'مقفول من' ? 'has been closed since' : 'closes at'} ${m[2]}`],
     // activity log entries are stored in Arabic
     [/^(ZK-\S+): (\S+) ← (\S+)$/, (m) => { const s = { 'جديد': 'New', 'متأكد': 'Confirmed', 'اتشحن': 'Shipped', 'اتسلّم': 'Delivered', 'اتلغى': 'Cancelled' }; return `${m[1]}: ${s[m[2]] || m[2]} → ${s[m[3]] || m[3]}`; }],
     [/^مسح الطلب (\S+)$/, (m) => `Deleted order ${m[1]}`], [/^ملاحظة على (\S+)$/, (m) => `Note on ${m[1]}`], [/^طباعة فاتورة (\S+)$/, (m) => `Printed invoice ${m[1]}`],

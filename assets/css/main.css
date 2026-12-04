@@ -445,3 +445,9 @@ html[dir="ltr"] .tester-note{direction:ltr}
   html[dir="ltr"] .hero .hero-img{inset:0 0 0 auto}
   html[dir="ltr"] .hero::after{background:linear-gradient(90deg,var(--ink) 50%,rgba(15,14,12,.9) 54%,rgba(15,14,12,0) 70%)}
 }
+
+/* ---------- Store paused ---------- */
+.store-closed{position:fixed;inset:0;z-index:200;background:radial-gradient(circle at 50% 40%,#2b2117,#0b0a09 70%);color:#f6f0e6;display:grid;place-items:center;text-align:center;padding:24px}
+.store-closed .sc-in{max-width:420px;display:grid;gap:14px;justify-items:center}
+.store-closed img{width:110px}.store-closed h1{font-family:var(--head);color:var(--gold-2);font-size:30px}.store-closed p{color:#d9d0c0}
+html.is-closed body{overflow:hidden}

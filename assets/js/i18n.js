@@ -148,6 +148,7 @@
     'ينفع أرجّع العطر؟': 'Can I return a perfume?', 'أيوه خلال 14 يوم لو الزجاجة مقفولة وفي علبتها. التفاصيل في': 'Yes, within 14 days if the bottle is sealed and in its box. Details in our',
     'إزاي أعرف الريحة مناسبة ليا؟': 'How do I know a scent suits me?', 'جرّب': 'Try', '، أو كلمنا على واتساب ونساعدك.': ', or message us on WhatsApp and we will help.',
     'أسرع طريقة هي واتساب.': 'WhatsApp is the fastest way.', 'أونلاين فقط، مفيش فرع. بنوصل كل محافظات مصر.': 'Online only, no branches. We deliver all over Egypt.',
+    'المتجر مقفول مؤقتاً': 'The store is temporarily closed', 'بنجهّز حاجة جديدة، وهنرجع قريب.': 'We are preparing something new and will be back soon.', 'كلّمنا على واتساب': 'Message us on WhatsApp',
     // Titles
     'ذِكرى | عطور أونلاين بتوصيل لكل مصر': 'Zikra | Perfumes delivered all over Egypt', 'كل العطور | ذِكرى': 'All perfumes | Zikra', 'اعرف ريحتك | ذِكرى': 'Find your scent | Zikra',
     'عننا | ذِكرى': 'About | Zikra', 'الشحن والتوصيل | ذِكرى': 'Shipping | Zikra', 'الاستبدال والاسترجاع | ذِكرى': 'Returns | Zikra', 'الأسئلة الشائعة | ذِكرى': 'FAQ | Zikra',
