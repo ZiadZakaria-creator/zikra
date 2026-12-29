@@ -313,7 +313,7 @@
     const m = document.createElement('div'); m.className = 'tp-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
     const thumb = (x) => (x.images[0] ? `<img src="${esc(x.images[0].replace('.webp', '-sm.webp'))}" alt="" loading="lazy">` : '<span class="ni"></span>');
     const draw = () => {
-      m.innerHTML = `<div class="tp-sheet"><div class="tp-head"><div><h2>اختار ريحة التستر</h2><p>${count > 1 ? `معاك ${count} تستر 3 مل هدية، واحد مع كل زجاجة من <bdi>${esc(product.name)}</bdi>.` : `معاك تستر 3 مل هدية مع <bdi>${esc(product.name)}</bdi>. اختار ريحته.`}</p></div>
+      m.innerHTML = `<div class="tp-sheet"><div class="tp-head"><div><h2>اختار ريحة التستر</h2><p>${count > 1 ? `معاك ${count} تستر 3 مل هدية، واحد مع كل زجاجة من <bdi>${esc(product.name)}</bdi>.` : `معاك تستر 3 مل هدية مع <bdi>${esc(product.name)}</bdi>. اختار ريحته.`}</p><p class="tp-hint">لو عايز تجرّب ريحة الزجاجة قبل ما تفتحها، اختار التستر من نفس الريحة.</p></div>
         <button class="icon-btn" data-tp-close aria-label="اقفل">✕</button></div>
         ${count > 1 ? `<div class="tp-slots">${sel.map((x, i) => `<button class="tp-slot ${i === cur ? 'on' : ''}" data-slot="${i}">تستر ${i + 1}: <b>${x ? esc(opts.find((o) => o.id === x)?.name || '') : '—'}</b></button>`).join('')}</div>` : ''}
         <div class="tp-grid">${opts.map((x) => `<button class="tp-opt ${sel[cur] === x.id ? 'on' : ''}" data-pick="${esc(x.id)}">${thumb(x)}<span><bdi>${esc(x.name)}</bdi><small>${esc(familyLine(x))}</small></span></button>`).join('')}</div>
