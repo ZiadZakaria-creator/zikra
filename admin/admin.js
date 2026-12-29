@@ -221,7 +221,7 @@ async function deleteOrder(id) {
 const depositOf = (o) => (o.payment !== 'wallet' && S.settings?.payment?.cod && S.settings.payment.codDeposit !== false ? o.shipping : 0);
 const payLabel = (o, ar) => (o.payment === 'wallet' ? 'محفظة / إنستاباي' : depositOf(o) ? `عند الاستلام · الشحن ${(ar ? moneyAr : money)(o.shipping)} مقدّم` : 'الدفع عند الاستلام');
 function waTemplates(o) {
-  const items = (o.items || []).map((i) => `- ${i.name} (${i.size} مل) × ${i.qty}`).join('\n');
+  const items = (o.items || []).map((i) => `- ${i.name} (${i.size} مل) × ${i.qty}${(i.testers || []).length ? ` + تستر: ${i.testers.join('، ')}` : ''}`).join('\n');
   const addr = `${o.address.govName} - ${o.address.zoneName} - ${o.address.street}${o.address.landmark ? ' (' + o.address.landmark + ')' : ''}`;
   return [
     ['تأكيد الأوردر', `أهلاً ${o.customer.name} 👋\nمعاك ذِكرى. استلمنا طلبك رقم ${o.id}:\n${items}\nالإجمالي ${moneyAr(o.total)} شامل الشحن (${payLabel(o, true)}).${depositOf(o) ? `\nمن فضلك حوّل مصاريف الشحن ${moneyAr(o.shipping)} على ${S.settings.walletNumber || 'المحفظة'} وابعتلنا صورة التحويل، والباقي ${moneyAr(o.total - o.shipping)} للمندوب.` : ''}\nنأكد الطلب؟`],
@@ -247,7 +247,7 @@ function openOrder(id) {
     </div>
     <div class="box" style="margin-top:12px"><h3>المنتجات</h3>
       <table class="a-table"><thead><tr><th>العطر</th><th>الحجم</th><th>السعر</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>
-      ${o.items.map((i) => `<tr><td><bdi>${esc(i.name)}</bdi>${i.tester ? ' <small>+ تستر</small>' : ''}</td><td>${i.size} مل</td><td>${money(i.price)}</td><td>${i.qty}</td><td>${money(i.price * i.qty)}</td></tr>`).join('')}</tbody></table>
+      ${o.items.map((i) => `<tr><td><bdi>${esc(i.name)}</bdi>${i.tester ? ` <small>+ تستر${(i.testers || []).length ? ': ' + i.testers.map(esc).join('، ') : ''}</small>` : ''}</td><td>${i.size} مل</td><td>${money(i.price)}</td><td>${i.qty}</td><td>${money(i.price * i.qty)}</td></tr>`).join('')}</tbody></table>
       <div class="kv"><span>المجموع</span><span>${money(o.subtotal)}</span></div>
       ${o.discount ? `<div class="kv"><span>خصم ${esc(o.coupon)}</span><span>−${money(o.discount)}</span></div>` : ''}
       <div class="kv"><span>الشحن</span><span>${money(o.shipping)}</span></div>
@@ -321,7 +321,7 @@ async function printInvoice(o) {
       <div class="inv-box"><h4>التوصيل</h4><b>${esc(o.address.govName)} - ${esc(o.address.zoneName)}</b><div>${esc(o.address.street)}</div>${o.address.landmark ? `<div class="inv-muted">${esc(o.address.landmark)}</div>` : ''}</div>
     </section>
     <table class="inv-table"><thead><tr><th>العطر</th><th>الحجم</th><th>السعر</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>
-      ${o.items.map((i) => `<tr><td><b dir="auto">${esc(i.name)}</b>${i.tester ? '<div class="inv-gift">+ تستر 3 مل هدية</div>' : ''}</td><td>${i.size} مل</td><td>${moneyAr(i.price)}</td><td>${i.qty}</td><td>${moneyAr(i.price * i.qty)}</td></tr>`).join('')}
+      ${o.items.map((i) => `<tr><td><b dir="auto">${esc(i.name)}</b>${i.tester ? `<div class="inv-gift">+ تستر 3 مل هدية${(i.testers || []).length ? ': ' + i.testers.map(esc).join('، ') : ''}</div>` : ''}</td><td>${i.size} مل</td><td>${moneyAr(i.price)}</td><td>${i.qty}</td><td>${moneyAr(i.price * i.qty)}</td></tr>`).join('')}
     </tbody></table>
     <section class="inv-bottom">
       <div class="inv-pay"><h4>طريقة الدفع</h4><span class="inv-pill">${pay}</span>

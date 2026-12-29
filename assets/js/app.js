@@ -89,15 +89,19 @@
     items() { return store.get(CART_KEY, []); },
     save(items) { store.set(CART_KEY, items); updateBadges(); },
     count() { return cart.items().reduce((n, i) => n + i.qty, 0); },
-    add(id, size, qty = 1) {
+    // testers: one chosen tester (product id) per bottle, in order
+    add(id, size, qty = 1, testers = []) {
       const items = cart.items();
       const hit = items.find((i) => i.id === id && i.size === size);
-      if (hit) hit.qty += qty; else items.push({ id, size, qty });
+      if (hit) { hit.qty += qty; hit.testers = (hit.testers || []).concat(testers).slice(0, hit.qty); } else items.push({ id, size, qty, testers: testers.slice(0, qty) });
       cart.save(items);
     },
     setQty(id, size, qty) {
-      const items = cart.items().map((i) => (i.id === id && i.size === size ? { ...i, qty } : i)).filter((i) => i.qty > 0);
+      const items = cart.items().map((i) => (i.id === id && i.size === size ? { ...i, qty, testers: (i.testers || []).slice(0, qty) } : i)).filter((i) => i.qty > 0);
       cart.save(items);
+    },
+    setTesters(id, size, testers) {
+      cart.save(cart.items().map((i) => (i.id === id && i.size === size ? { ...i, testers: testers.slice(0, i.qty) } : i)));
     },
     remove(id, size) { cart.save(cart.items().filter((i) => !(i.id === id && i.size === size))); },
     clear() { cart.save([]); },
@@ -109,7 +113,9 @@
         const v = p && p.variants.find((x) => x.size === i.size);
         if (!p || !v) continue;
         const qty = Math.max(0, Math.min(i.qty, v.stock));
-        out.push({ p, v, qty, wanted: i.qty, total: qty * v.price });
+        const testers = v.tester ? (i.testers || []).slice(0, qty).filter((t) => catalog.products.some((x) => x.id === t && x.active !== false)) : [];
+        const names = testers.map((t) => catalog.products.find((x) => x.id === t).name);
+        out.push({ p, v, qty, wanted: i.qty, total: qty * v.price, testers, testerNames: names, testersMissing: v.tester ? Math.max(0, qty - testers.length) : 0 });
       }
       return out;
     }
@@ -197,7 +203,7 @@
   // Cash on delivery can require the shipping fee up front (settings.payment.codDeposit, on by default).
   const codDeposit = (s) => !!(s && s.payment && s.payment.cod && s.payment.codDeposit !== false);
   function orderText(o, s) {
-    const lines = o.items.map((i) => `- ${i.name} (${i.size} مل) × ${i.qty} = ${money(i.total)}`).join('\n');
+    const lines = o.items.map((i) => `- ${i.name} (${i.size} مل) × ${i.qty} = ${money(i.total)}${(i.testers || []).length ? `\n  تستر: ${i.testers.join('، ')}` : ''}`).join('\n');
     return [
       `طلب جديد من موقع ذِكرى`,
       `رقم الأوردر: ${o.id}`,
@@ -299,6 +305,31 @@
   }
 
   // Quick add from any card: first in-stock size
+  // ---------- Tester picker: the customer chooses the scent of each free 3 ml tester ----------
+  function pickTesters(catalog, product, count, preset, done) {
+    const opts = catalog.products.filter((x) => x.active !== false);
+    const sel = Array.from({ length: count }, (_, i) => preset[i] || null);
+    let cur = sel.findIndex((x) => !x); if (cur < 0) cur = 0;
+    const m = document.createElement('div'); m.className = 'tp-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    const thumb = (x) => (x.images[0] ? `<img src="${esc(x.images[0].replace('.webp', '-sm.webp'))}" alt="" loading="lazy">` : '<span class="ni"></span>');
+    const draw = () => {
+      m.innerHTML = `<div class="tp-sheet"><div class="tp-head"><div><h2>اختار ريحة التستر</h2><p>${count > 1 ? `معاك ${count} تستر 3 مل هدية، واحد مع كل زجاجة من <bdi>${esc(product.name)}</bdi>.` : `معاك تستر 3 مل هدية مع <bdi>${esc(product.name)}</bdi>. اختار ريحته.`}</p></div>
+        <button class="icon-btn" data-tp-close aria-label="اقفل">✕</button></div>
+        ${count > 1 ? `<div class="tp-slots">${sel.map((x, i) => `<button class="tp-slot ${i === cur ? 'on' : ''}" data-slot="${i}">تستر ${i + 1}: <b>${x ? esc(opts.find((o) => o.id === x)?.name || '') : '—'}</b></button>`).join('')}</div>` : ''}
+        <div class="tp-grid">${opts.map((x) => `<button class="tp-opt ${sel[cur] === x.id ? 'on' : ''}" data-pick="${esc(x.id)}">${thumb(x)}<span><bdi>${esc(x.name)}</bdi><small>${esc(familyLine(x))}</small></span></button>`).join('')}</div>
+        <div class="tp-foot"><button class="btn btn-gold btn-block" data-tp-ok ${sel.every(Boolean) ? '' : 'disabled'}>${sel.every(Boolean) ? 'تمام، كمّل' : count > 1 ? `اختار ${sel.filter((x) => !x).length} كمان` : 'اختار ريحة'}</button></div></div>`;
+    };
+    draw(); document.body.appendChild(m); document.documentElement.classList.add('tp-open');
+    const close = () => { m.remove(); document.documentElement.classList.remove('tp-open'); };
+    m.addEventListener('click', (e) => {
+      if (e.target === m || e.target.closest('[data-tp-close]')) return close();
+      const sl = e.target.closest('[data-slot]'); if (sl) { cur = +sl.dataset.slot; return draw(); }
+      const pk = e.target.closest('[data-pick]');
+      if (pk) { sel[cur] = pk.dataset.pick; const next = sel.findIndex((x) => !x); if (next >= 0) cur = next; return draw(); }
+      if (e.target.closest('[data-tp-ok]') && sel.every(Boolean)) { close(); done(sel); }
+    });
+  }
+
   function bindQuickAdd(catalog) {
     document.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-add]');
@@ -307,8 +338,8 @@
       const p = catalog.products.find((x) => x.id === btn.dataset.add);
       const v = p && p.variants.find((x) => x.stock > 0);
       if (!v) return;
-      cart.add(p.id, v.size);
-      toast(`اتضاف <bdi>${esc(p.name)}</bdi> (${v.size} مل) للسلة <a href="cart.html">السلة</a>`);
+      const add = (testers = []) => { cart.add(p.id, v.size, 1, testers); toast(`اتضاف <bdi>${esc(p.name)}</bdi> (${v.size} مل) للسلة <a href="cart.html">السلة</a>`); };
+      if (v.tester) pickTesters(catalog, p, 1, [], add); else add();
     });
   }
 
@@ -371,7 +402,7 @@
   function closedScreen(settings) {
     const wa = (settings.whatsapp || '').replace(/\D/g, '');
     const el = document.createElement('div'); el.className = 'store-closed';
-    el.innerHTML = `<div class="sc-in"><img src="${BUILT && location.pathname.includes("/p/") ? "../../" : ""}assets/brand/logo-mark-gold.webp" alt="ذِكرى" onerror="this.remove()">
+    el.innerHTML = `<div class="sc-in"><img src="assets/brand/logo-mark-gold.webp" alt="ذِكرى" onerror="this.remove()">
       <h1>المتجر مقفول مؤقتاً</h1><p>بنجهّز حاجة جديدة، وهنرجع قريب.</p>
       ${wa ? `<a class="btn btn-gold" href="https://wa.me/${wa}" target="_blank" rel="noopener">كلّمنا على واتساب</a>` : ''}</div>`;
     document.body.appendChild(el); document.documentElement.classList.add('is-closed');
@@ -424,5 +455,5 @@
     }
   }
 
-  window.Z = { track, LABELS, BUDGETS, I, esc, money, store, loadCatalog, minPrice, inStock, productUrl, familyLine, subLine, card, cart, orders, checkCoupon, normPhone, validPhone, orderText, codDeposit, toast, waLink, boot };
+  window.Z = { track, LABELS, BUDGETS, I, esc, money, store, loadCatalog, minPrice, inStock, productUrl, familyLine, subLine, card, cart, orders, checkCoupon, normPhone, validPhone, orderText, codDeposit, toast, waLink, boot, pickTesters };
 })();
