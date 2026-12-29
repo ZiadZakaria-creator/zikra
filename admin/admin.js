@@ -76,6 +76,7 @@ onAuthStateChanged(auth, async (user) => {
   try { if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); audit('فتح اللوحة'); } } catch (e) { audit('فتح اللوحة'); }
   await loadAll();
   renderShell();
+  showNews();
 });
 
 function renderLogin(err = '') {
@@ -108,15 +109,17 @@ function renderDenied() {
 
 // ---------- Data ----------
 async function loadAll() {
-  const [st, ps, os, cs, sp] = await Promise.all([
+  const [st, ps, os, cs, sp, nw] = await Promise.all([
     getDoc(doc(db, 'settings', 'store')),
     getDocs(collection(db, 'products')),
     getDocs(query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(150))),
     getDocs(collection(db, 'coupons')),
     // Admin-only doc: the developer's contact details never live in the public code
-    getDoc(doc(db, 'private', 'support')).catch(() => null)
+    getDoc(doc(db, 'private', 'support')).catch(() => null),
+    getDoc(doc(db, 'private', 'news')).catch(() => null)
   ]);
   S.support = sp && sp.exists() ? sp.data() : null;
+  S.news = nw && nw.exists() ? nw.data() : null;
   const ss = await getDoc(doc(db, 'settings', 'status')).catch(() => null);
   S.closeAt = ss && ss.exists() && ss.data().closeAt?.toDate ? ss.data().closeAt.toDate() : null;
   S.settings = st.exists() ? st.data() : null;
@@ -727,6 +730,38 @@ function viewCoupons() {
 }
 
 // ---------- Settings & shipping ----------
+// ---------- What's new: the owner's greeting + update list, shown once per admin per edition ----------
+const NEWS_DRAFT = {
+  greeting: 'أهلاً يا جماعة، عاملين إيه؟\nبجد شكراً على تعبكم معايا في ذِكرى، كل طلب بيوصل للعميل مظبوط ده بفضلكم.\nعملت شوية تحديثات في الموقع واللوحة، ياريت تقروها كويس قبل ما تبدأوا شغل، علشان في منها حاجات بتفرق في تجهيز الطلبات.',
+  sign: '— زياد',
+  items: [
+    'العميل بقى بيختار ريحة التستر 3 مل بنفسه، وبياخد تستر مع كل زجاجة. ريحة كل تستر مكتوبة في تفاصيل الطلب والفاتورة، فجهّزوا التسترات على أساسها.',
+    'سياسة الاسترجاع اتعدلت: اللي عايز يجرّب الزجاجة قبل ما يفتحها يختار التستر من نفس الريحة. الزجاجة المفتوحة مابتترجعش في كل الأحوال.',
+    'لما يكون فيه ميعاد لإيقاف المتجر، العملاء بيشوفوا عداد في الصفحة الرئيسية.',
+    'اللوحة بقت فيها وضع ليلي ولغة إنجليزية من الزراير اللي فوق.',
+    'شيت الإكسيل بقى فيه مكونات العطور (المقدمة والقلب والقاعدة).'
+  ]
+};
+const newsKey = () => 'zikra_news_' + S.user.uid;
+function showNews(force) {
+  const n = S.news; if (!n || !n.version) return;
+  let seen = 0; try { seen = +localStorage.getItem(newsKey()) || 0; } catch (e) { /* private mode */ }
+  if (!force && seen >= n.version) return;
+  const m = document.createElement('div'); m.className = 'news-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+  m.innerHTML = `<div class="news-card"><img src="../assets/brand/logo-mark-gold.webp" alt="" class="news-logo">
+    <h2>الجديد في ذِكرى</h2>
+    <p class="news-greet" dir="auto">${esc(n.greeting || '')}</p>
+    ${n.sign ? `<p class="news-sign" dir="auto">${esc(n.sign)}</p>` : ''}
+    ${(n.items || []).length ? `<h3>التحديثات</h3><ol class="news-list">${n.items.map((i) => `<li dir="auto">${esc(i)}</li>`).join('')}</ol>` : ''}
+    <button class="btn btn-gold btn-block" id="news-ok">تمام، قريتها</button></div>`;
+  document.body.appendChild(m);
+  $('#news-ok').onclick = () => {
+    try { localStorage.setItem(newsKey(), String(n.version)); } catch (e) { /* ignore */ }
+    if (!force && !S.owner) audit(`قرأ التحديثات (رقم ${n.version})`);
+    m.remove();
+  };
+}
+
 function devCard() {
   const d = S.support; if (!d || !(d.email || d.phone)) return '';
   const ph = String(d.phone || '').replace(/\D/g, '');
@@ -792,7 +827,24 @@ async function viewSettings() {
     $('#closenow').onclick = () => { if (confirm('تقفل المتجر دلوقتي؟ العملاء مش هيقدروا يطلبوا لحد ما تفتحه.')) setCloseAt(new Date(), 'قفل المتجر'); };
     const op = $('#openp'); if (op) op.onclick = () => { if (confirm('تفتح المتجر للعملاء تاني؟')) setCloseAt(null, 'فتح المتجر'); };
   }
-  if (!S.owner) return; // only the owner edits the developer card
+  if (!S.owner) return; // only the owner edits the developer card and the team message
+  const nw = S.news || NEWS_DRAFT;
+  v.insertAdjacentHTML('beforeend', `<form class="form" id="newsf" style="margin-top:16px"><div class="box"><h3>رسالة للأدمنز <small class="meta">(صاحب المتجر بس)</small></h3>
+    <p class="meta">لما تدوس «ابعت للأدمنز»، كل أدمن هيشوفها بوب أب مرة واحدة أول ما يفتح اللوحة، ولما يقفلها هيتسجل في السجل إنه قراها.${S.news ? ` آخر رسالة: رقم ${S.news.version}.` : ''}</p>
+    <div class="field"><label>التحية</label><textarea name="greeting" rows="3">${esc(nw.greeting || '')}</textarea></div>
+    <div class="field"><label>التوقيع</label><input name="sign" value="${esc(nw.sign || '')}" placeholder="مثلاً: — اسمك"></div>
+    <div class="field"><label>التحديثات <span class="opt">(كل تحديث في سطر)</span></label><textarea name="items" rows="7">${esc((nw.items || []).join('\n'))}</textarea></div>
+    <div class="btn-row"><button class="btn btn-gold btn-sm">ابعت للأدمنز</button>${S.news ? '<button type="button" class="btn btn-line btn-sm" id="newsprev">اعرضها</button>' : ''}</div></div></form>`);
+  $('#newsf').onsubmit = async (e) => {
+    e.preventDefault(); const fd = new FormData(e.target);
+    const items = String(fd.get('items')).split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 20);
+    const data = { version: (S.news?.version || 0) + 1, greeting: String(fd.get('greeting')).trim(), sign: String(fd.get('sign')).trim(), items, at: new Date().toISOString() };
+    if (!data.greeting && !items.length) return alert('اكتب التحية أو تحديث واحد على الأقل');
+    if (!confirm('تبعت الرسالة دي لكل الأدمنز؟ كل واحد هيشوفها أول ما يفتح اللوحة.')) return;
+    await guard(() => setDoc(doc(db, 'private', 'news'), data), 'اتبعتت للأدمنز', `بعت رسالة للأدمنز (رقم ${data.version})`);
+    S.news = data; renderShell(); showNews(true);
+  };
+  const pv = $('#newsprev'); if (pv) pv.onclick = () => showNews(true);
   const d = S.support || {};
   v.insertAdjacentHTML('beforeend', `<form class="form" id="devf" style="margin-top:16px"><div class="box"><h3>تواصل مع المطوّر <small class="meta">(بيظهر للأدمنز بس، تحت كل صفحة في اللوحة)</small></h3>
     <div class="grid2"><div class="field"><label>الاسم</label><input name="name" value="${esc(d.name || '')}"></div>
