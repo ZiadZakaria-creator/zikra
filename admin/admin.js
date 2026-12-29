@@ -334,7 +334,7 @@ async function printInvoice(o) {
         <div class="inv-grand"><span>الإجمالي</span><span>${moneyAr(o.total)}</span></div>
       </div>
     </section>
-    ${testers ? `<div class="inv-tip"><b>جرّب قبل ما تفتح:</b> جرّب التستر الأول وسيب الريحة تاخد وقتها، وخلّي الزجاجة الكبيرة مقفولة لحد ما تتأكد إنها ريحتك. الزجاجة المفتوحة مابتترجعش.</div>` : ''}
+    ${testers ? `<div class="inv-tip"><b>جرّب قبل ما تفتح:</b> لو التستر من نفس ريحة الزجاجة، جرّبه الأول وسيب الريحة تاخد وقتها، وخلّي الزجاجة الكبيرة مقفولة لحد ما تتأكد إنها ريحتك. الزجاجة المفتوحة مابتترجعش.</div>` : ''}
     <footer class="inv-foot">
       <div class="inv-orn" aria-hidden="true"><span></span>✦<span></span></div>
       <div class="inv-thanks">شكراً إنك اخترت ذِكرى</div>
