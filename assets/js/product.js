@@ -61,7 +61,7 @@ Z.boot('shop').then((cat) => {
     st.textContent = ok ? 'متوفر' : 'خلص حالياً';
     document.querySelectorAll('#order-now,[data-order]').forEach((b) => { b.disabled = !ok; });
     document.getElementById('tester-note').innerHTML = variant.tester
-      ? '<div class="tester-note"><span>🎁</span><div><b>معاه تستر 3 مل مجاناً</b> من نفس الريحة. جرّبه الأول وخلّي الزجاجة مقفولة لحد ما تتأكد.</div></div>' : '';
+      ? '<div class="tester-note"><span>🎁</span><div><b>معاه تستر 3 مل مجاناً</b> وانت اللي بتختار ريحته من كل عطورنا.</div></div>' : '';
     const url = location.href;
     document.getElementById('wa-btn').href = Z.waLink(s, `أهلاً ذِكرى، عايز أسأل عن ${p.name} (${variant.size} مل)\n${url}`);
   }
@@ -70,7 +70,10 @@ Z.boot('shop').then((cat) => {
     if (sz) { variant = p.variants.find((v) => v.size === +sz.dataset.size); update(); }
     const th = e.target.closest('[data-img]');
     if (th) { document.getElementById('main-img').src = th.dataset.img; document.querySelectorAll('[data-img]').forEach((b) => b.classList.toggle('on', b === th)); }
-    if (e.target.closest('#order-now,[data-order]')) { Z.track('AddToCart', { content_ids: [p.id], value: variant.price, currency: 'EGP' }); Z.cart.add(p.id, variant.size); location.href = 'checkout.html'; }
+    if (e.target.closest('#order-now,[data-order]')) {
+      const go = (testers = []) => { Z.track('AddToCart', { content_ids: [p.id], value: variant.price, currency: 'EGP' }); Z.cart.add(p.id, variant.size, 1, testers); location.href = 'checkout.html'; };
+      if (variant.tester) Z.pickTesters(cat, p, 1, [], go); else go();
+    }
   });
   update();
   Z.track('ViewContent', { content_ids: [p.id], content_type: 'product', value: variant.price, currency: 'EGP' });

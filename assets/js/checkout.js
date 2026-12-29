@@ -3,7 +3,7 @@ Z.boot('cart').then((cat) => {
   const s = cat.settings, esc = Z.esc;
   const form = document.getElementById('checkout');
   const lines = Z.cart.lines(cat).filter((l) => l.qty > 0);
-  if (!lines.length) { location.replace('cart.html'); return; }
+  if (!lines.length || lines.some((l) => l.testersMissing > 0)) { location.replace('cart.html'); return; }
 
   const $ = (id) => document.getElementById(id);
   const gov = $('gov'), zone = $('zone');
@@ -93,7 +93,7 @@ Z.boot('cart').then((cat) => {
     if (sending || !validate()) return;
     // Re-check stock against the latest catalog before saving
     const fresh = Z.cart.lines(cat);
-    if (fresh.some((l) => l.qty < l.wanted)) { location.href = 'cart.html'; return; }
+    if (fresh.some((l) => l.qty < l.wanted || l.testersMissing > 0)) { location.href = 'cart.html'; return; }
     sending = true; $('submit').disabled = true; $('submit').textContent = 'بنسجّل طلبك…';
     const t = totals();
     const g = s.governorates.find((x) => x.id === gov.value);
@@ -103,7 +103,7 @@ Z.boot('cart').then((cat) => {
       status: 'new',
       customer: { name: $('name').value.trim(), phone: Z.normPhone($('phone').value), phone2: $('phone2').value.trim() ? Z.normPhone($('phone2').value) : '' },
       address: { gov: g.id, govName: g.name, zone: '', zoneName: zone.value.trim(), street: $('street').value.trim(), landmark: $('landmark').value.trim() },
-      items: lines.map((l) => ({ id: l.p.id, name: l.p.name, size: l.v.size, price: l.v.price, qty: l.qty, total: l.total, tester: !!l.v.tester })),
+      items: lines.map((l) => ({ id: l.p.id, name: l.p.name, size: l.v.size, price: l.v.price, qty: l.qty, total: l.total, tester: !!l.v.tester, testers: l.testerNames })),
       subtotal: t.subtotal, shipping: t.shipping, discount: t.discount, coupon: coupon ? coupon.code : '', total: t.total,
       payment: form.payment.value, notes: $('notes').value.trim()
     };
