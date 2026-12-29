@@ -160,3 +160,13 @@ html[dir="ltr"] .inv,html[dir="ltr"] #invoice{direction:rtl}
 .pause.is-off{border-color:#c0392b;background:#2a1210}.pause.is-off b{color:#f0a59b}
 html[dir="ltr"] .pause .clock{text-align:left}
 .pause .btn-line{background:transparent;color:var(--cream);border:1px solid rgba(198,161,91,.6)}
+
+/* What's new popup */
+.news-modal{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px;overflow:auto}
+.news-card{background:var(--bg);color:var(--text);width:min(100%,520px);border-radius:20px;padding:24px 22px;box-shadow:0 20px 60px rgba(0,0,0,.35);border-top:4px solid var(--gold)}
+.news-logo{height:46px;display:block;margin:0 auto 6px}
+.news-card h2{text-align:center;font-size:22px;margin-bottom:12px}
+.news-card h3{font-size:16px;margin:14px 0 6px;color:var(--gold-ink)}
+.news-greet{white-space:pre-line;line-height:1.8}
+.news-sign{font-weight:700;margin-top:6px}
+.news-list{padding-inline-start:20px;display:grid;gap:8px;line-height:1.7;margin-bottom:18px}
