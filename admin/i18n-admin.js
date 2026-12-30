@@ -3,6 +3,7 @@
 window.I18N_EXTRA = {
   dict: {
     // What's new
+    'تستر 3 مل:': '3 ml tester:',
     'الجديد في ذِكرى': "What's new at Zikra", 'التحديثات': 'Updates', 'تمام، قريتها': 'Got it', 'رسالة للأدمنز': 'Message to admins', '(صاحب المتجر بس)': '(owner only)',
     'التحية': 'Greeting', 'التوقيع': 'Signature', 'ابعت للأدمنز': 'Send to admins', 'اعرضها': 'Preview', 'اتبعتت للأدمنز': 'Sent to admins',
     '(كل تحديث في سطر)': '(one update per line)', 'اكتب التحية أو تحديث واحد على الأقل': 'Write a greeting or at least one update',
@@ -103,7 +104,7 @@ window.I18N_EXTRA = {
     [/^(.+) · (متأكد|اتشحن|اتسلّم|اتلغى|جديد) · (.+)$/, (m) => `${m[1]} · ${{ 'جديد': 'New', 'متأكد': 'Confirmed', 'اتشحن': 'Shipped', 'اتسلّم': 'Delivered', 'اتلغى': 'Cancelled' }[m[2]]} · ${m[3]}`],
     [/^صف (\d+): (.+)$/, (m) => `Row ${m[1]}: ${({ 'اكتب السعر رقم صحيح أكبر من صفر': 'enter the price as a whole number above zero', 'اكتب المخزون رقم (صفر أو أكتر)': 'enter stock as a number (zero or more)', 'الحجم مش صحيح': 'size is not valid', 'الرابط لازم يبقى حروف إنجليزي أو أرقام': 'link must be English letters or numbers' })[m[2]] || m[2].replace(/^"(.+)" مش من الاختيارات في عمود (.+)$/, (x, v, c) => `"${v}" is not an allowed value in column ${({ 'لمين': 'For', 'النوع': 'Type', 'عائلة الريحة': 'Scent family', 'المناسبة': 'Occasion' })[c] || c}`)}`],
     [/^(\S+): (اسم العطر ناقص|فيه حجم متكرر|اختار عائلة ريحة واحدة على الأقل|العطر المستوحى لازم يتكتب "مستوحى من"|عمود "لمين" ناقص \(رجالي \/ حريمي \/ يونيسكس\))$/, (m) => `${m[1]}: ${({ 'اسم العطر ناقص': 'perfume name missing', 'فيه حجم متكرر': 'a size is repeated', 'اختار عائلة ريحة واحدة على الأقل': 'choose at least one scent family', 'العطر المستوحى لازم يتكتب "مستوحى من"': 'an inspired perfume needs "Inspired by"' })[m[2]] || 'the "For" column is missing (Men / Women / Unisex)'}`],
-    [/^\+ تستر: (.+)$/, (m) => `+ tester: ${m[1]}`],
+    [/^\+ تستر: (.+)$/, (m) => `+ tester: ${m[1]}`], [/^تستر 3 مل × (\d+) من نفس الريحة$/, (m) => `3 ml tester × ${m[1]}, same scent`],
     [/^لما تدوس «ابعت للأدمنز»، كل أدمن هيشوفها بوب أب مرة واحدة أول ما يفتح اللوحة، ولما يقفلها هيتسجل في السجل إنه قراها\.(?: آخر رسالة: رقم (\d+)\.)?$/, (m) => `When you press "Send to admins", each admin sees it once as a popup when they open the panel, and the log records that they read it.${m[1] ? ` Last message: #${m[1]}.` : ''}`],
     [/^قرأ التحديثات \(رقم (\d+)\)$/, (m) => `Read the updates (#${m[1]})`], [/^بعت رسالة للأدمنز \(رقم (\d+)\)$/, (m) => `Sent a message to admins (#${m[1]})`],
     [/^(\d+)مل (.+)$/, (m) => `${m[1]}ml ${m[2].replace(/\+تستر/g, '+tester')}`],
