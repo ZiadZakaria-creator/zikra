@@ -250,7 +250,7 @@ function openOrder(id) {
     </div>
     <div class="box" style="margin-top:12px"><h3>المنتجات</h3>
       <table class="a-table"><thead><tr><th>العطر</th><th>الحجم</th><th>السعر</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>
-      ${o.items.map((i) => `<tr><td><bdi>${esc(i.name)}</bdi>${i.tester ? ` <small>+ تستر${(i.testers || []).length ? ': ' + i.testers.map(esc).join('، ') : ''}</small>` : ''}</td><td>${i.size} مل</td><td>${money(i.price)}</td><td>${i.qty}</td><td>${money(i.price * i.qty)}</td></tr>`).join('')}</tbody></table>
+      ${o.items.map((i) => `<tr><td><bdi>${esc(i.name)}</bdi>${i.tester ? `<div class="o-tester">🎁 ${(i.testers || []).length ? `تستر 3 مل: <b>${i.testers.map(esc).join('، ')}</b>` : `تستر 3 مل × ${i.qty} من نفس الريحة`}</div>` : ''}</td><td>${i.size} مل</td><td>${money(i.price)}</td><td>${i.qty}</td><td>${money(i.price * i.qty)}</td></tr>`).join('')}</tbody></table>
       <div class="kv"><span>المجموع</span><span>${money(o.subtotal)}</span></div>
       ${o.discount ? `<div class="kv"><span>خصم ${esc(o.coupon)}</span><span>−${money(o.discount)}</span></div>` : ''}
       <div class="kv"><span>الشحن</span><span>${money(o.shipping)}</span></div>

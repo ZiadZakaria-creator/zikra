@@ -170,3 +170,6 @@ html[dir="ltr"] .pause .clock{text-align:left}
 .news-greet{white-space:pre-line;line-height:1.8}
 .news-sign{font-weight:700;margin-top:6px}
 .news-list{padding-inline-start:20px;display:grid;gap:8px;line-height:1.7;margin-bottom:18px}
+
+.o-tester{margin-top:4px;font-size:13px;color:var(--gold-ink);font-weight:500}
+.o-tester b{color:var(--text)}
